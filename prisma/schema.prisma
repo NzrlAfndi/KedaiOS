@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  name      String
+  role      String   // "kasir" | "dapur" | "admin"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Table {
+  id            String   @id @default(cuid())
+  code          String   @unique // e.g. "M01", "M02"
+  tableNum      String   // e.g. "01", "02"
+  capacity      Int      @default(4)
+  capacityLabel String   @default("4K")
+  status        String   @default("available") // "available" | "occupied" | "ready"
+  guests        Int      @default(0)
+  subLabel      String   @default("Tersedia")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Category {
+  id        String     @id // "mie" | "dimsum" | "minuman" | "paket"
+  name      String
+  icon      String     @default("restaurant_menu")
+  sortOrder Int        @default(0)
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id          String      @id @default(cuid())
+  name        String
+  price       Int
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  description String?
+  image       String?
+  badge       String?
+  badgeTone   String?
+  station     String      @default("wok") // "wok" | "dimsum" | "minuman"
+  isAvailable Boolean     @default(true)
+  stock       Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Order {
+  id            String      @id // e.g. "ORD-1234"
+  tableNum      String
+  queueIndex    Int         @default(1)
+  status        String      @default("pending") // "pending" | "cooking" | "ready"
+  paymentStatus String      @default("unpaid")  // "unpaid" | "paid"
+  paymentMethod String?
+  station       String      @default("wok")     // "wok" | "dimsum" | "minuman"
+  subtotal      Int         @default(0)
+  tax           Int         @default(0)
+  total         Int         @default(0)
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model OrderItem {
+  id         String    @id @default(cuid())
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String?
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id])
+  name       String
+  price      Int
+  qty        Int       @default(1)
+  note       String?
+}
+
+model Transaction {
+  id              String   @id // e.g. "#ORD-2048"
+  orderId         String?
+  time            String
+  tableLabel      String
+  orderType       String   @default("dine-in")
+  itemsSummary    String
+  subtotal        Int
+  pb1             Int
+  total           Int
+  paymentLabel    String
+  paymentCategory String   // "QRIS" | "Tunai" | "Debit / Kartu"
+  paymentIcon     String   @default("payments")
+  cashier         String   @default("Kasir")
+  cashierGroup    String?
+  status          String   @default("Berhasil")
+  createdAt       DateTime @default(now())
+}
