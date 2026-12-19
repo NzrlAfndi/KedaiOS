@@ -22,10 +22,8 @@ const ESTIMATED_COOK_SECONDS = 15 * 60;
 
 export function OrderTrackingView() {
   const router = useRouter();
-  const [activeTable, setActiveTable] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return getActiveCustomerTable() || "";
-  });
+  const [hydrated, setHydrated] = useState(false);
+  const [activeTable, setActiveTable] = useState("");
   const [activeOrder, setActiveOrder] = useState<RestaurantOrder | null>(null);
   const [loadingOrder, setLoadingOrder] = useState(true);
   const [remainingSeconds, setRemainingSeconds] = useState(ESTIMATED_COOK_SECONDS);
@@ -34,6 +32,15 @@ export function OrderTrackingView() {
   >("idle");
 
   useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      setActiveTable(getActiveCustomerTable() || "");
+      setHydrated(true);
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
     let cancelled = false;
 
     async function refreshOrder(table: string) {
@@ -73,7 +80,7 @@ export function OrderTrackingView() {
       window.removeEventListener("kedaios_active_table_changed", onTableChange);
       window.removeEventListener("kedaios_orders_changed", onOrdersChange);
     };
-  }, [activeTable]);
+  }, [hydrated, activeTable]);
 
   useEffect(() => {
     if (remainingSeconds <= 0) return;
@@ -85,14 +92,14 @@ export function OrderTrackingView() {
 
   // Status antrean hanya tersedia setelah pelanggan memesan & pesanan masuk dapur
   useEffect(() => {
-    if (loadingOrder || activeOrder) return;
+    if (!hydrated || loadingOrder || activeOrder) return;
     const timeout = setTimeout(() => {
       router.replace(
         activeTable ? `/pelanggan/menu?meja=${activeTable}` : "/pelanggan/menu"
       );
     }, 1500);
     return () => clearTimeout(timeout);
-  }, [loadingOrder, activeOrder, activeTable, router]);
+  }, [hydrated, loadingOrder, activeOrder, activeTable, router]);
 
   const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
   const secs = String(remainingSeconds % 60).padStart(2, "0");
