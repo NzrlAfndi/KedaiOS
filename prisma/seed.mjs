@@ -31,9 +31,9 @@ const USERS = [
 ];
 
 const CATEGORIES = [
-  { id: "mie", name: "Mie & Kwetiau", icon: "skillet", sortOrder: 1 },
-  { id: "nasi", name: "Nasi Spesial", icon: "rice_bowl", sortOrder: 2 },
-  { id: "dimsum", name: "Dimsum & Camilan", icon: "bakery_dining", sortOrder: 3 },
+  { id: "nasi", name: "Nasi", icon: "rice_bowl", sortOrder: 1 },
+  { id: "lauk", name: "Lauk Utama", icon: "skillet", sortOrder: 2 },
+  { id: "sayur", name: "Sayur & Pelengkap", icon: "eco", sortOrder: 3 },
   { id: "minuman", name: "Minuman", icon: "local_cafe", sortOrder: 4 },
 ];
 
@@ -77,8 +77,8 @@ const TABLES = [
   {
     code: "M05",
     tableNum: "05",
-    capacity: 6,
-    capacityLabel: "6K",
+    capacity: 4,
+    capacityLabel: "4K",
     status: "available",
     guests: 0,
     subLabel: "Tersedia",
@@ -92,17 +92,65 @@ const TABLES = [
     guests: 0,
     subLabel: "Tersedia",
   },
+  {
+    code: "M07",
+    tableNum: "07",
+    capacity: 6,
+    capacityLabel: "6K",
+    status: "available",
+    guests: 0,
+    subLabel: "Tersedia",
+  },
+  {
+    code: "M08",
+    tableNum: "08",
+    capacity: 6,
+    capacityLabel: "6K",
+    status: "available",
+    guests: 0,
+    subLabel: "Tersedia",
+  },
 ];
 
 const MENU_ITEMS = [
-  // Mie & Kwetiau
+  // 1. Nasi
   {
-    id: "menu-mie-qiuqiu-spesial",
-    name: "Mie Goreng Qiu-Qiu Spesial",
-    price: 34000,
-    categoryId: "mie",
+    id: "menu-nasi-putih",
+    name: "Nasi Putih Hangat",
+    price: 6000,
+    categoryId: "nasi",
     description:
-      "Mie telur kenyal dimasak wok api besar dengan ayam charsiu halal, udang, bakso ikan, dan sawi segar.",
+      "Nasi beras pera pulen khas rumah makan Padang, disajikan hangat untuk menemani aneka kuah gulai.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 50,
+  },
+  {
+    id: "menu-nasi-setengah",
+    name: "Nasi Setengah Porsi",
+    price: 4000,
+    categoryId: "nasi",
+    description:
+      "Porsi nasi putih hangat lebih ringkas, pas untuk paduan beberapa lauk prasmanan pilihan Anda.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 30,
+  },
+
+  // 2. Lauk Utama
+  {
+    id: "menu-rendang",
+    name: "Rendang Daging Sapi",
+    price: 22000,
+    categoryId: "lauk",
+    description:
+      "Potongan daging sapi empuk dimasak perlahan berjam-jam dengan santan kental dan rempah Minang autentik.",
     image: null,
     badge: "Favorit",
     badgeTone: "favorite",
@@ -111,12 +159,54 @@ const MENU_ITEMS = [
     stock: 25,
   },
   {
-    id: "menu-kwetiau-siram-sapi",
-    name: "Kwetiau Siram Sapi Lada Hitam",
-    price: 38000,
-    categoryId: "mie",
+    id: "menu-ayam-pop",
+    name: "Ayam Pop Khas Minang",
+    price: 18000,
+    categoryId: "lauk",
     description:
-      "Kwetiau beras lembut dengan siraman kuah kental irisan daging sapi empuk dan saus lada hitam hangat.",
+      "Ayam kampung ungkep air kelapa gurih lembut digoreng singkat, lengkap dengan cocolan sambal merah segar.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "wok",
+    isAvailable: true,
+    stock: 25,
+  },
+  {
+    id: "menu-ayam-bakar",
+    name: "Ayam Bakar Bumbu Padang",
+    price: 18000,
+    categoryId: "lauk",
+    description:
+      "Ayam berbumbu santan rempah meresap hingga ke tulang, dibakar harum dengan aroma smokey menggoda.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "wok",
+    isAvailable: true,
+    stock: 20,
+  },
+  {
+    id: "menu-ayam-gulai",
+    name: "Ayam Gulai Santan",
+    price: 17000,
+    categoryId: "lauk",
+    description:
+      "Potongan ayam empuk berkuah gulai kuning santan kental dengan harum serai, daun kunyit, dan kapulaga.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "wok",
+    isAvailable: true,
+    stock: 20,
+  },
+  {
+    id: "menu-ayam-goreng-balado",
+    name: "Ayam Goreng Balado",
+    price: 18000,
+    categoryId: "lauk",
+    description:
+      "Ayam goreng renyah berbalut sambal balado cabai merah tumbuk kasar yang pedas gurih.",
     image: null,
     badge: "Pedas",
     badgeTone: "spicy",
@@ -125,148 +215,292 @@ const MENU_ITEMS = [
     stock: 20,
   },
   {
-    id: "menu-mie-kuah-pangsit",
-    name: "Mie Kuah Pangsit Ayam Jamur",
-    price: 30000,
-    categoryId: "mie",
+    id: "menu-dendeng-balado",
+    name: "Dendeng Balado Batokok",
+    price: 23000,
+    categoryId: "lauk",
     description:
-      "Mie kuah kaldu ayam gurih dengan pangsit rebus isi ayam udang, jamur shitake, dan taburan daun bawang.",
+      "Irisan daging sapi tipis yang ditokok empuk lalu digoreng garing dan disiram sambal balado merah harum.",
     image: null,
-    badge: "Halal",
-    badgeTone: "halal",
+    badge: "Pedas",
+    badgeTone: "spicy",
     station: "wok",
     isAvailable: true,
     stock: 18,
   },
-  // Nasi Spesial
   {
-    id: "menu-nasi-goreng-yangzhou",
-    name: "Nasi Goreng Yangzhou Qiu-Qiu",
-    price: 35000,
-    categoryId: "nasi",
+    id: "menu-gulai-tunjang",
+    name: "Gulai Kikil / Tunjang",
+    price: 22000,
+    categoryId: "lauk",
     description:
-      "Nasi goreng wangi wok hei dengan telur orak-arik, udang kupas, ayam asap halal, dan kacang polong.",
+      "Kikil tunjang sapi lembut kenyal berkuah gulai kental kaya rempah hangat, favorit pecinta masakan Minang.",
     image: null,
     badge: "Favorit",
     badgeTone: "favorite",
-    station: "wok",
-    isAvailable: true,
-    stock: 24,
-  },
-  {
-    id: "menu-nasi-ayam-kungpao",
-    name: "Nasi Ayam Kungpao Mete",
-    price: 36000,
-    categoryId: "nasi",
-    description:
-      "Nasi putih hangat dengan tumisan ayam fillet saus kungpao pedas gurih, cabai kering, dan kacang mete renyah.",
-    image: null,
-    badge: "Pedas",
-    badgeTone: "spicy",
     station: "wok",
     isAvailable: true,
     stock: 15,
   },
   {
-    id: "menu-nasi-capcay-seafood",
-    name: "Nasi Capcay Seafood Kuah Kental",
-    price: 37000,
-    categoryId: "nasi",
+    id: "menu-ikan-kembung-balado",
+    name: "Ikan Kembung Goreng Balado",
+    price: 16000,
+    categoryId: "lauk",
     description:
-      "Aneka sayuran segar dimasak cepat dengan udang, cumi, bakso ikan, dan kuah kaldu kental gurih.",
+      "Ikan kembung segar digoreng kering gurih dengan siraman sambal balado cabai merah dan bawang merah.",
     image: null,
-    badge: "Halal",
-    badgeTone: "halal",
+    badge: "Pedas",
+    badgeTone: "spicy",
     station: "wok",
     isAvailable: true,
-    stock: 16,
+    stock: 18,
   },
-  // Dimsum & Camilan
   {
-    id: "menu-siomay-ayam-udang",
-    name: "Siomay Ayam Udang (Isi 4)",
-    price: 24000,
-    categoryId: "dimsum",
+    id: "menu-ikan-tongkol-asam-padeh",
+    name: "Ikan Tongkol Asam Padeh",
+    price: 15000,
+    categoryId: "lauk",
     description:
-      "Dimsum kukus lembut berisi campuran daging ayam dan udang segar dengan topping wortel dan saus chili oil.",
+      "Ikan tongkol segar dimasak kuah merah tanpa santan bercita rasa asam segar dari asam kandis dan pedas hangat.",
+    image: null,
+    badge: "Pedas",
+    badgeTone: "spicy",
+    station: "wok",
+    isAvailable: true,
+    stock: 18,
+  },
+  {
+    id: "menu-telur-dadar-padang",
+    name: "Telur Dadar Padang Tebal",
+    price: 10000,
+    categoryId: "lauk",
+    description:
+      "Telur dadar khas Padang yang tebal, padat, dan wangi irisan daun bawang, daun kunyit, serta kelapa sangrai.",
     image: null,
     badge: "Favorit",
     badgeTone: "favorite",
-    station: "dimsum",
+    station: "wok",
     isAvailable: true,
     stock: 30,
   },
   {
-    id: "menu-hakau-udang-kristal",
-    name: "Hakau Udang Kristal (Isi 4)",
-    price: 28000,
-    categoryId: "dimsum",
+    id: "menu-telur-bulat-balado",
+    name: "Telur Bulat Balado",
+    price: 9000,
+    categoryId: "lauk",
     description:
-      "Kulit hakau transparan kenyal berisi udang utuh manis dan rebung halus, dikukus hangat saat dipesan.",
+      "Telur rebus goreng berkulit keemasan berbalut tumisan sambal balado merah manis pedas.",
+    image: null,
+    badge: "Pedas",
+    badgeTone: "spicy",
+    station: "wok",
+    isAvailable: true,
+    stock: 25,
+  },
+
+  // 3. Sayur & Pelengkap
+  {
+    id: "menu-gulai-nangka",
+    name: "Gulai Nangka (Cubadak)",
+    price: 5000,
+    categoryId: "sayur",
+    description:
+      "Sayur nangka muda empuk dengan kacang panjang dan kuah santan rempah gurih pelengkap wajib nasi Padang.",
     image: null,
     badge: "Halal",
     badgeTone: "halal",
     station: "dimsum",
-    isAvailable: true,
-    stock: 20,
-  },
-  {
-    id: "menu-pangsit-goreng-mayo",
-    name: "Pangsit Goreng Udang Mayo",
-    price: 22000,
-    categoryId: "dimsum",
-    description:
-      "Pangsit goreng renyah isi udang cincang berbumbu, disajikan hangat dengan saus mayones wijen sangrai.",
-    image: null,
-    badge: "Halal",
-    badgeTone: "halal",
-    station: "dimsum",
-    isAvailable: true,
-    stock: 18,
-  },
-  // Minuman
-  {
-    id: "menu-es-teh-tarik",
-    name: "Es Teh Tarik Qiu-Qiu",
-    price: 16000,
-    categoryId: "minuman",
-    description:
-      "Racikan teh hitam pekat dengan susu creamy yang ditarik hingga berbusa lembut, disajikan dingin menyegarkan.",
-    image: null,
-    badge: "Favorit",
-    badgeTone: "favorite",
-    station: "minuman",
     isAvailable: true,
     stock: 40,
   },
   {
-    id: "menu-es-jeruk-kunci",
-    name: "Es Jeruk Kunci Segar",
-    price: 15000,
-    categoryId: "minuman",
+    id: "menu-daun-singkong",
+    name: "Daun Singkong Rebus",
+    price: 4000,
+    categoryId: "sayur",
     description:
-      "Perasan jeruk kunci asli dengan keseimbangan rasa asam-manis alami untuk menemani hidangan hangat.",
+      "Pucuk daun singkong muda direbus hijau segar, nikmat disiram kuah gulai dan sambal ijo.",
     image: null,
     badge: "Halal",
     badgeTone: "halal",
-    station: "minuman",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 40,
+  },
+  {
+    id: "menu-perkedel-kentang",
+    name: "Perkedel Kentang",
+    price: 5000,
+    categoryId: "sayur",
+    description:
+      "Perkedel kentang lembut beraroma bawang goreng dan seledri dengan lapisan telur renyah di luar.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "dimsum",
     isAvailable: true,
     stock: 35,
   },
   {
-    id: "menu-liang-teh-herbal",
-    name: "Liang Teh Herbal Dingin",
-    price: 14000,
+    id: "menu-tahu-tempe-goreng",
+    name: "Tahu / Tempe Goreng",
+    price: 4000,
+    categoryId: "sayur",
+    description:
+      "Potongan tahu dan tempe berbumbu ketumbar kunyit digoreng hangat keemasan.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 35,
+  },
+  {
+    id: "menu-sambal-ijo",
+    name: "Sambal Ijo Khas Padang",
+    price: 3000,
+    categoryId: "sayur",
+    description:
+      "Sambal lado mudo dari cabai hijau besar, tomat hijau, dan bawang merah ditumis lembut tidak langu.",
+    image: null,
+    badge: "Pedas",
+    badgeTone: "spicy",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 50,
+  },
+  {
+    id: "menu-sambal-merah",
+    name: "Sambal Merah Balado",
+    price: 3000,
+    categoryId: "sayur",
+    description:
+      "Sambal cabai merah segar giling kasar bercita rasa pedas gurih untuk penambah selera makan.",
+    image: null,
+    badge: "Pedas",
+    badgeTone: "spicy",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 50,
+  },
+  {
+    id: "menu-kerupuk-kulit",
+    name: "Kerupuk Kulit / Jangek",
+    price: 6000,
+    categoryId: "sayur",
+    description:
+      "Kerupuk kulit sapi renyah gurih khas Minang, makin nikmat disiram kuah gulai hangat.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "dimsum",
+    isAvailable: true,
+    stock: 30,
+  },
+
+  // 4. Minuman
+  {
+    id: "menu-es-teh-manis",
+    name: "Es Teh Manis",
+    price: 5000,
     categoryId: "minuman",
     description:
-      "Minuman seduhan herbal tradisional khas kedai yang menyejukkan tenggorokan dan tidak terlalu manis.",
+      "Seduhan teh melati wangi dengan gula pasir murni dan es batu dingin menyegarkan.",
     image: null,
     badge: "Halal",
     badgeTone: "halal",
     station: "minuman",
     isAvailable: true,
+    stock: 50,
+  },
+  {
+    id: "menu-teh-tawar-hangat",
+    name: "Teh Tawar Hangat",
+    price: 3000,
+    categoryId: "minuman",
+    description:
+      "Teh tawar hangat khas rumah makan Padang untuk menetralkan rasa gurih santan dan rempah.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "minuman",
+    isAvailable: true,
+    stock: 50,
+  },
+  {
+    id: "menu-es-jeruk-peras",
+    name: "Es Jeruk Peras",
+    price: 8000,
+    categoryId: "minuman",
+    description:
+      "Perasan jeruk manis segar alami disajikan dingin dengan keseimbangan rasa manis dan asam menyegarkan.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "minuman",
+    isAvailable: true,
     stock: 30,
   },
+  {
+    id: "menu-teh-talua",
+    name: "Teh Talua Khas Padang",
+    price: 14000,
+    categoryId: "minuman",
+    description:
+      "Minuman tradisional Minang dari kocokan kuning telur, susu, teh panas pekat, dan perasan jeruk nipis harum.",
+    image: null,
+    badge: "Favorit",
+    badgeTone: "favorite",
+    station: "minuman",
+    isAvailable: true,
+    stock: 20,
+  },
+  {
+    id: "menu-es-timun-serut",
+    name: "Es Timun Serut",
+    price: 9000,
+    categoryId: "minuman",
+    description:
+      "Serutan timun segar dengan perasan jeruk nipis, biji selasih, dan sirup manis ringan yang menyejukkan.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "minuman",
+    isAvailable: true,
+    stock: 25,
+  },
+  {
+    id: "menu-air-mineral",
+    name: "Air Mineral",
+    price: 4000,
+    categoryId: "minuman",
+    description:
+      "Air mineral botol dingin atau suhu ruang untuk menemani santapan prasmanan Anda.",
+    image: null,
+    badge: "Halal",
+    badgeTone: "halal",
+    station: "minuman",
+    isAvailable: true,
+    stock: 40,
+  },
+];
+
+const ACTIVE_MENU_IDS = new Set(MENU_ITEMS.map((item) => item.id));
+const LEGACY_CATEGORY_IDS = ["mie", "dimsum"];
+const LEGACY_SEED_MENU_IDS = [
+  "menu-mie-qiuqiu-spesial",
+  "menu-kwetiau-siram-sapi",
+  "menu-mie-kuah-pangsit",
+  "menu-nasi-goreng-yangzhou",
+  "menu-nasi-ayam-kungpao",
+  "menu-nasi-capcay-seafood",
+  "menu-siomay-ayam-udang",
+  "menu-hakau-udang-kristal",
+  "menu-pangsit-goreng-mayo",
+  "menu-es-teh-tarik",
+  "menu-es-jeruk-kunci",
+  "menu-liang-teh-herbal",
 ];
 
 async function main() {
@@ -312,6 +546,28 @@ async function main() {
     });
   }
 
+  // Safely clean up old legacy menu items (e.g. mie/dimsum/previous seed) that have no order history
+  await prisma.menuItem.deleteMany({
+    where: {
+      id: { notIn: Array.from(ACTIVE_MENU_IDS) },
+      OR: [
+        { categoryId: { in: LEGACY_CATEGORY_IDS } },
+        { id: { in: LEGACY_SEED_MENU_IDS } },
+      ],
+      orderItems: { none: {} },
+    },
+  });
+
+  // Safely remove legacy categories if no menu items still reference them
+  for (const legacyCatId of LEGACY_CATEGORY_IDS) {
+    const remaining = await prisma.menuItem.count({
+      where: { categoryId: legacyCatId },
+    });
+    if (remaining === 0) {
+      await prisma.category.deleteMany({ where: { id: legacyCatId } });
+    }
+  }
+
   for (const user of USERS) {
     const existing = await prisma.user.findUnique({
       where: { username: user.username },
@@ -341,7 +597,7 @@ async function main() {
   }
 
   console.log(
-    `Seed selesai: ${USERS.length} akun staf, ${CATEGORIES.length} kategori, ${TABLES.length} meja, dan ${MENU_ITEMS.length} menu siap digunakan.`
+    `Seed selesai: ${USERS.length} akun staf, ${CATEGORIES.length} kategori Padang, ${TABLES.length} meja, dan ${MENU_ITEMS.length} menu prasmanan siap digunakan.`
   );
 }
 
