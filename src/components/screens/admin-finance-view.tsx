@@ -161,13 +161,69 @@ export function AdminFinanceView() {
   const parsedCashCount = parseInt(physicalCashText.replace(/[^\d]/g, ""), 10) || 0;
   const cashDifference = parsedCashCount - cashRevenue;
 
+  function escapeCsvCell(value: string | number | null | undefined): string {
+    const str = String(value ?? "");
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
   function handleExportExcel() {
     if (exportState !== "idle") return;
     setExportState("loading");
-    setTimeout(() => {
+
+    try {
+      const headers = [
+        "ID",
+        "Waktu",
+        "Meja",
+        "Item",
+        "Subtotal",
+        "PB1",
+        "Total",
+        "Metode Pembayaran",
+        "Kasir",
+        "Status",
+      ];
+
+      const rows = filteredTransactions.map((tx) => [
+        tx.id,
+        tx.time,
+        tx.tableLabel,
+        tx.itemsSummary,
+        tx.subtotal,
+        tx.pb1,
+        tx.total,
+        tx.paymentCategory || tx.paymentLabel,
+        tx.cashier,
+        tx.status,
+      ]);
+
+      const csvLines = [
+        headers.map(escapeCsvCell).join(","),
+        ...rows.map((row) => row.map(escapeCsvCell).join(",")),
+      ];
+      const csvContent = `\uFEFF${csvLines.join("\r\n")}`;
+
+      const blob = new Blob([csvContent], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `laporan-keuangan-kedaios-${dateStamp}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
       setExportState("done");
       setTimeout(() => setExportState("idle"), 2000);
-    }, 600);
+    } catch {
+      setExportState("idle");
+    }
   }
 
   function handleConfirmClosing() {
