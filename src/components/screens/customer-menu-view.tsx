@@ -75,14 +75,10 @@ function CustomerMenuContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramTable = searchParams?.get("meja") || searchParams?.get("table");
-  const initialTable = useMemo(() => {
-    if (paramTable) {
-      return paramTable.replace(/[^\d]/g, "") || paramTable;
-    }
-    return getActiveCustomerTable();
-  }, [paramTable]);
-
-  const [activeTable, setActiveTableState] = useState<string | null>(initialTable);
+  const [hydrated, setHydrated] = useState(false);
+  const [activeTable, setActiveTableState] = useState<string | null>(() =>
+    paramTable ? paramTable.replace(/[^\d]/g, "") || paramTable : null
+  );
 
   // Staff yang sudah login tidak boleh mengakses halaman pelanggan
   useEffect(() => {
@@ -153,12 +149,21 @@ function CustomerMenuContent() {
     return () => cancelAnimationFrame(frameId);
   }, [loadMenu]);
 
-  // Sync stored table when URL changes or table changed externally
+  // Sync stored table on client after hydration or when URL/table changes externally
   useEffect(() => {
-    if (paramTable) {
-      const clean = paramTable.replace(/[^\d]/g, "") || paramTable;
-      setActiveCustomerTable(clean);
-    }
+    const frameId = requestAnimationFrame(() => {
+      if (paramTable) {
+        const clean = paramTable.replace(/[^\d]/g, "") || paramTable;
+        setActiveCustomerTable(clean);
+        setActiveTableState(clean);
+      } else {
+        const stored = getActiveCustomerTable();
+        if (stored) {
+          setActiveTableState(stored);
+        }
+      }
+      setHydrated(true);
+    });
 
     const onTableChange = (e: Event) => {
       const customEvent = e as CustomEvent<string | null>;
@@ -167,6 +172,7 @@ function CustomerMenuContent() {
 
     window.addEventListener("kedaios_active_table_changed", onTableChange);
     return () => {
+      cancelAnimationFrame(frameId);
       window.removeEventListener("kedaios_active_table_changed", onTableChange);
     };
   }, [paramTable]);
@@ -309,6 +315,23 @@ function CustomerMenuContent() {
   function handleRescanTable() {
     setActiveCustomerTable(null);
     setActiveTableState(null);
+  }
+
+  // Tunggu hidrasi klien sebelum menentukan layar scan QR agar SSR dan klien identik
+  if (!hydrated && !activeTable) {
+    return (
+      <div className="bg-culinary-backdrop flex min-h-[calc(100vh-8.5rem)] w-full flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-warm-border bg-surface-container-lowest shadow-warm-sm">
+          <MaterialIcon
+            name="sync"
+            className="animate-spin text-2xl text-primary"
+          />
+        </div>
+        <p className="text-xs font-semibold text-on-surface-variant">
+          Memuat sesi meja Anda...
+        </p>
+      </div>
+    );
   }
 
   // If no table scanned yet, display the table QR scan / selection screen
