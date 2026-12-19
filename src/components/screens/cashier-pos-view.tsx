@@ -17,9 +17,10 @@ import {
 import { MaterialIcon } from "@/components/material-icon";
 import { TableQrManagerDialog } from "@/components/table-qr-manager-dialog";
 import { formatRupiah } from "@/data/kedaios-data";
+import { getStoredAuthUser } from "@/data/auth-store";
 import { fetchTables, type RestaurantTable } from "@/data/table-store";
 import {
-  fetchActiveOrderByTable,
+  fetchOrders,
   payOrder,
   type RestaurantOrder,
 } from "@/data/order-store";
@@ -49,58 +50,60 @@ const STATUS_META: Record<
 
 export function CashierPosView() {
   const [tables, setTables] = useState<RestaurantTable[]>([]);
+  const [orders, setOrders] = useState<RestaurantOrder[]>([]);
   const [selectedTableCode, setSelectedTableCode] = useState<string | null>(null);
   const [tableQrDialogOpen, setTableQrDialogOpen] = useState(false);
 
-  const [activeOrder, setActiveOrder] = useState<RestaurantOrder | null>(null);
   const [promoRate, setPromoRate] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Tunai");
   const [cashInput, setCashInput] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
+  // Sync tables & orders in real-time via local events and 5-second polling
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
-      const data = await fetchTables();
-      if (!cancelled) setTables(data);
+    async function syncPosData() {
+      const [tableData, orderData] = await Promise.all([
+        fetchTables(),
+        fetchOrders(),
+      ]);
+      if (cancelled) return;
+      setTables(tableData);
+      setOrders(orderData);
     }
 
-    load();
-    window.addEventListener("kedaios_tables_changed", load);
+    syncPosData();
+    const poll = setInterval(syncPosData, 5000);
+    window.addEventListener("kedaios_tables_changed", syncPosData);
+    window.addEventListener("kedaios_orders_changed", syncPosData);
+
     return () => {
       cancelled = true;
-      window.removeEventListener("kedaios_tables_changed", load);
+      clearInterval(poll);
+      window.removeEventListener("kedaios_tables_changed", syncPosData);
+      window.removeEventListener("kedaios_orders_changed", syncPosData);
     };
   }, []);
-
-  // Sync active order for the selected table
-  useEffect(() => {
-    let cancelled = false;
-
-    async function syncOrder() {
-      if (!selectedTableCode) {
-        if (!cancelled) setActiveOrder(null);
-        return;
-      }
-      const cleanNum = selectedTableCode.replace(/[^\d]/g, "");
-      const order = await fetchActiveOrderByTable(cleanNum);
-      if (!cancelled) setActiveOrder(order);
-    }
-
-    syncOrder();
-    window.addEventListener("kedaios_orders_changed", syncOrder);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("kedaios_orders_changed", syncOrder);
-    };
-  }, [selectedTableCode]);
 
   const selectedTable = useMemo(
     () => tables.find((t) => t.code === selectedTableCode) || null,
     [tables, selectedTableCode]
   );
+
+  const activeOrder = useMemo(() => {
+    if (!selectedTableCode) return null;
+    const clean = selectedTableCode.replace(/[^\d]/g, "") || selectedTableCode;
+    const padded = clean.padStart(2, "0");
+    return (
+      orders.find(
+        (o) =>
+          (o.tableNum === clean || o.tableNum === padded) &&
+          o.paymentStatus === "unpaid"
+      ) || null
+    );
+  }, [orders, selectedTableCode]);
 
   const calculations = useMemo(() => {
     const subtotal = activeOrder
@@ -136,11 +139,27 @@ export function CashierPosView() {
     const ledgerMethod: "Tunai" | "QRIS" | "Debit / Kartu" =
       paymentMethod === "Kartu" ? "Debit / Kartu" : paymentMethod;
 
-    const success = await payOrder(activeOrder.id, ledgerMethod, {
-      subtotal: Math.round(calculations.afterDiscount),
-      tax: calculations.tax,
-      total: calculations.total,
-    });
+    const activeStaff = getStoredAuthUser();
+    const shiftLabel = activeStaff?.badge?.split("•").pop()?.trim();
+    const cashierGroup = activeStaff?.name
+      ? shiftLabel
+        ? `${activeStaff.name} (${shiftLabel})`
+        : activeStaff.name
+      : undefined;
+
+    const success = await payOrder(
+      activeOrder.id,
+      ledgerMethod,
+      {
+        subtotal: Math.round(calculations.afterDiscount),
+        tax: calculations.tax,
+        total: calculations.total,
+      },
+      {
+        name: activeStaff?.name,
+        group: cashierGroup,
+      }
+    );
 
     setPaying(false);
 
@@ -152,14 +171,17 @@ export function CashierPosView() {
     showToast(
       `Pembayaran Meja ${activeOrder.tableNum} berhasil (${paymentMethod}).`
     );
-    setActiveOrder(null);
     setSelectedTableCode(null);
     setCashInput("");
     setPromoRate("0");
 
-    // Refresh table statuses from the database
-    const refreshed = await fetchTables();
-    setTables(refreshed);
+    // Refresh table and order statuses from the database
+    const [refreshedTables, refreshedOrders] = await Promise.all([
+      fetchTables(),
+      fetchOrders(),
+    ]);
+    setTables(refreshedTables);
+    setOrders(refreshedOrders);
   }
 
   const availableCount = tables.filter((t) => t.status === "available").length;

@@ -26,7 +26,8 @@ interface StaffGuardProps {
 
 export function StaffGuard({ allowedRoles, children }: StaffGuardProps) {
   const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(() => getStoredAuthUser());
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
@@ -34,12 +35,20 @@ export function StaffGuard({ allowedRoles, children }: StaffGuardProps) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      setUser(getStoredAuthUser());
+      setHydrated(true);
+    });
+
     function onAuthChange(e: Event) {
       const custom = e as CustomEvent<AuthUser | null>;
       setUser(custom.detail);
     }
     window.addEventListener("kedaios_auth_changed", onAuthChange);
-    return () => window.removeEventListener("kedaios_auth_changed", onAuthChange);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("kedaios_auth_changed", onAuthChange);
+    };
   }, []);
 
   async function handleLogin(e: React.FormEvent) {
@@ -64,6 +73,17 @@ export function StaffGuard({ allowedRoles, children }: StaffGuardProps) {
     if (allowedRoles && !allowedRoles.includes(res.user.role)) {
       router.push(getRoleDefaultPath(res.user.role));
     }
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+        <MaterialIcon name="sync" className="animate-spin text-2xl text-primary" />
+        <p className="text-xs font-medium text-on-surface-variant">
+          Memeriksa sesi staf...
+        </p>
+      </div>
+    );
   }
 
   // Already logged in but insufficient role privilege

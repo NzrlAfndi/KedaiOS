@@ -23,6 +23,8 @@ export interface CustomerMenuItem {
   name: string;
   category: Exclude<CustomerMenuCategory, "Semua">;
   price: number;
+  stock: number;
+  isAvailable: boolean;
   image?: string;
   imageAlt?: string;
   description: string;
