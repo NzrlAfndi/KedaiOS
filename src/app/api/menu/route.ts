@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 const CATEGORY_NAMES: Record<string, string> = {
-  mie: "Mie & Kwetiau",
-  nasi: "Nasi Spesial",
-  dimsum: "Dimsum & Camilan",
+  nasi: "Nasi",
+  lauk: "Lauk Utama",
+  sayur: "Sayur & Pelengkap",
   minuman: "Minuman",
 };
 
@@ -22,7 +22,7 @@ export async function GET() {
 }
 
 async function ensureCategory(categoryId: string) {
-  const id = categoryId || "mie";
+  const id = categoryId || "lauk";
   return prisma.category.upsert({
     where: { id },
     update: {},
@@ -37,7 +37,7 @@ async function ensureCategory(categoryId: string) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const categoryId = String(body.categoryId || "mie");
+    const categoryId = String(body.categoryId || "lauk");
 
     await ensureCategory(categoryId);
 
