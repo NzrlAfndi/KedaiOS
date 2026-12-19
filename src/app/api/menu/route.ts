@@ -1,8 +1,6 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_PADANG_MENU_ITEMS } from "@/data/kedaios-data";
-
-export const dynamic = "force-dynamic";
 
 const CATEGORY_NAMES: Record<string, string> = {
   nasi: "Nasi",
@@ -12,6 +10,7 @@ const CATEGORY_NAMES: Record<string, string> = {
 };
 
 export async function GET() {
+  await connection();
   try {
     const items = await prisma.menuItem.findMany({
       include: { category: true },
