@@ -102,12 +102,20 @@ export async function createCustomerOrder(
   const station: "wok" | "dimsum" | "minuman" =
     firstItemName.includes("teh") ||
     firstItemName.includes("jeruk") ||
+    firstItemName.includes("timun") ||
+    firstItemName.includes("air") ||
+    firstItemName.includes("es ") ||
     firstItemName.includes("minum")
       ? "minuman"
-      : firstItemName.includes("siomay") ||
-        firstItemName.includes("hakau") ||
-        firstItemName.includes("bakpao") ||
-        firstItemName.includes("dimsum")
+      : firstItemName.includes("nasi") ||
+        firstItemName.includes("sayur") ||
+        firstItemName.includes("daun") ||
+        firstItemName.includes("perkedel") ||
+        firstItemName.includes("sambal") ||
+        firstItemName.includes("kerupuk") ||
+        firstItemName.includes("nangka") ||
+        firstItemName.includes("tahu") ||
+        firstItemName.includes("tempe")
       ? "dimsum"
       : "wok";
 
