@@ -1,8 +1,11 @@
+import { getStoredAuthUser } from "./auth-store";
+
 export type OrderStatus = "pending" | "cooking" | "ready";
 export type PaymentStatus = "unpaid" | "paid";
 
 export interface OrderItem {
   id: string;
+  menuItemId?: string;
   name: string;
   price: number;
   qty: number;
@@ -39,6 +42,7 @@ function normalizeOrder(raw: Record<string, unknown>): RestaurantOrder {
       const item = row as Record<string, unknown>;
       return {
         id: String(item.id ?? ""),
+        menuItemId: item.menuItemId ? String(item.menuItemId) : undefined,
         name: String(item.name ?? ""),
         price: Number(item.price ?? 0),
         qty: Number(item.qty ?? 1),
@@ -85,7 +89,8 @@ export async function fetchActiveOrderByTable(
 
 export async function createCustomerOrder(
   tableNum: string,
-  items: OrderItem[]
+  items: OrderItem[],
+  options?: { onError?: (message: string) => void }
 ): Promise<RestaurantOrder | null> {
   const cleanNum = tableNum.replace(/[^\d]/g, "") || tableNum;
 
@@ -112,18 +117,28 @@ export async function createCustomerOrder(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tableNum: cleanNum,
-        items,
+        items: items.map((item) => ({
+          ...item,
+          menuItemId: item.menuItemId || item.id,
+        })),
         station,
         subtotal,
         tax,
         total,
       }),
     });
-    if (!res.ok) return null;
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      options?.onError?.(
+        (data && typeof data.error === "string" && data.error) ||
+          "Gagal mengirim pesanan. Silakan coba lagi."
+      );
+      return null;
+    }
     notifyOrdersChanged();
     return normalizeOrder(data as Record<string, unknown>);
   } catch {
+    options?.onError?.("Tidak dapat menghubungi server. Silakan coba lagi.");
     return null;
   }
 }
@@ -149,9 +164,21 @@ export async function updateOrderStatus(
 export async function payOrder(
   orderId: string,
   paymentMethod: "QRIS" | "Tunai" | "Debit / Kartu",
-  totals: { subtotal: number; tax: number; total: number }
+  totals: { subtotal: number; tax: number; total: number },
+  cashierInfo?: { name?: string; group?: string }
 ): Promise<boolean> {
   try {
+    const activeStaff = getStoredAuthUser();
+    const cashier = cashierInfo?.name || activeStaff?.name || "Kasir";
+    const shiftLabel = activeStaff?.badge?.split("•").pop()?.trim();
+    const cashierGroup =
+      cashierInfo?.group ||
+      (activeStaff?.name
+        ? shiftLabel
+          ? `${activeStaff.name} (${shiftLabel})`
+          : activeStaff.name
+        : undefined);
+
     const res = await fetch("/api/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -162,6 +189,8 @@ export async function payOrder(
         subtotal: totals.subtotal,
         tax: totals.tax,
         total: totals.total,
+        cashier,
+        ...(cashierGroup && { cashierGroup }),
       }),
     });
     if (!res.ok) return false;
