@@ -38,7 +38,7 @@ export default function RootLayout({
         <main
           id="main-content"
           tabIndex={-1}
-          className="w-full flex-1 bg-parchment-white pt-14 pb-12 outline-none"
+          className="w-full flex-1 bg-parchment-white pt-14 pb-4 outline-none"
         >
           {children}
         </main>
