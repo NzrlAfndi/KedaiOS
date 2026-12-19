@@ -111,7 +111,12 @@ function CustomerMenuContent() {
   const loadMenu = useCallback(async (showSkeleton = false) => {
     if (showSkeleton) setLoadingMenu(true);
     try {
-      const res = await fetch("/api/menu", { cache: "no-store" });
+      const url = showSkeleton ? `/api/menu?t=${Date.now()}` : "/api/menu";
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
+      if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data)) {
         setMenuItems(
