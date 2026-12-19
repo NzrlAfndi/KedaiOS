@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_PADANG_MENU_ITEMS } from "@/data/kedaios-data";
+
+export const dynamic = "force-dynamic";
 
 const CATEGORY_NAMES: Record<string, string> = {
   nasi: "Nasi",
@@ -14,10 +17,36 @@ export async function GET() {
       include: { category: true },
       orderBy: { createdAt: "asc" },
     });
-    return NextResponse.json(items);
+
+    if (items.length === 0) {
+      console.warn(
+        "[/api/menu] Database terhubung tetapi tabel MenuItem masih kosong (0 item). Jalankan `npm run db:seed` atau tambahkan menu di /admin/menu."
+      );
+      return NextResponse.json(items, {
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Menu-Source": "database-empty",
+        },
+      });
+    }
+
+    return NextResponse.json(items, {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Menu-Source": "database",
+      },
+    });
   } catch (error) {
-    console.warn("Tabel menu belum siap:", error);
-    return NextResponse.json([]);
+    console.warn(
+      "[/api/menu] Database belum terhubung, menggunakan katalog fallback Masakan Padang:",
+      error
+    );
+    return NextResponse.json(DEFAULT_PADANG_MENU_ITEMS, {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Menu-Source": "fallback",
+      },
+    });
   }
 }
 
