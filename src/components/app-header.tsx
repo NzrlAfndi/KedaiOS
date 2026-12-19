@@ -172,26 +172,33 @@ export function AppHeader() {
           <div className="flex shrink-0 items-center gap-2.5">
             <Link
               href={brandHref}
-              className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="group flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Image
-                src="/images/logo-qiu-qiu.jpg"
-                alt="Kedai Makan Qiu-Qiu Logo"
-                width={28}
-                height={28}
-                className="h-7 w-7 shrink-0 rounded-md object-contain"
-                priority
-              />
-              <span className="whitespace-nowrap text-sm sm:text-base font-extrabold text-on-surface tracking-tight">
-                Kedai Makan Qiu-Qiu
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-warm-border/80 bg-surface-container-lowest p-0.5 shadow-warm-sm transition-transform group-hover:scale-[1.03]">
+                <Image
+                  src="/images/logo-qiu-qiu.jpg"
+                  alt="Kedai Makan Qiu-Qiu Logo"
+                  width={28}
+                  height={28}
+                  className="h-full w-full rounded-[9px] object-cover"
+                  priority
+                />
               </span>
+              <div className="flex flex-col">
+                <span className="whitespace-nowrap text-sm font-extrabold leading-tight tracking-tight text-on-surface">
+                  Kedai Makan Qiu-Qiu
+                </span>
+                <span className="hidden sm:block text-[10px] font-semibold leading-tight tracking-wide text-on-surface-variant/80">
+                  E-Menu &amp; Antrean
+                </span>
+              </div>
             </Link>
           </div>
 
           {/* Desktop Navigation */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-1"
+            className="hidden md:flex items-center gap-1 rounded-full border border-warm-border bg-cream-sand/90 p-1 shadow-2xs"
           >
             {visibleNavItems.map((item) => {
               const active = isActive(item);
@@ -201,10 +208,10 @@ export function AppHeader() {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-8 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "inline-flex h-7 items-center whitespace-nowrap rounded-full text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     active
-                      ? "bg-primary-container text-on-primary-container shadow-xs"
-                      : "text-on-surface-variant hover:bg-cream-sand hover:text-on-surface"
+                      ? "bg-primary px-3.5 text-on-primary shadow-xs"
+                      : "px-3 text-on-surface-variant hover:bg-parchment-white/90 hover:text-on-surface"
                   )}
                 >
                   {item.label}
@@ -222,7 +229,7 @@ export function AppHeader() {
                 variant="outline"
                 size="sm"
                 onClick={() => setTableQrOpen(true)}
-                className="hidden sm:inline-flex h-8 gap-1.5 border-warm-border bg-cream-sand px-2.5 text-xs font-bold text-primary hover:bg-primary/10"
+                className="hidden sm:inline-flex h-8 gap-1.5 rounded-full border-warm-border bg-cream-sand px-3 text-xs font-bold text-primary transition-colors hover:bg-primary/10"
                 title="Kelola & Cetak QR Meja"
               >
                 <MaterialIcon name="qr_code_2" className="text-base text-primary" />
@@ -252,7 +259,7 @@ export function AppHeader() {
               ) : (
                 <Link
                   href="/kasir"
-                  className="hidden sm:inline-flex h-8 items-center gap-1 rounded-lg border border-warm-border/70 bg-cream-sand/50 px-2.5 text-[11px] font-semibold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
+                  className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border border-warm-border bg-cream-sand/80 px-3.5 text-xs font-semibold text-on-surface-variant shadow-2xs transition-all hover:border-primary/40 hover:bg-parchment-white hover:text-primary"
                   title="Masuk ke portal operasional kasir, dapur, dan admin"
                 >
                   <MaterialIcon name="lock" className="text-xs" />
