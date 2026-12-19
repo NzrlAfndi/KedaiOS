@@ -31,8 +31,9 @@ import { getRoleDefaultPath, getStoredAuthUser } from "@/data/auth-store";
 
 const CATEGORY_ICON_MAP: Record<CustomerMenuCategory, string> = {
   Semua: "restaurant_menu",
-  "Mie & Nasi": "ramen_dining",
-  "Dimsum & Camilan": "bakery_dining",
+  Nasi: "rice_bowl",
+  "Lauk Utama": "skillet",
+  "Sayur & Pelengkap": "eco",
   Minuman: "local_cafe",
 };
 
@@ -40,23 +41,30 @@ const CATEGORY_PLACEHOLDER_STYLES: Record<
   CustomerMenuItem["category"],
   { gradient: string; iconBg: string; iconColor: string; icon: string }
 > = {
-  "Mie & Nasi": {
+  Nasi: {
+    gradient:
+      "bg-gradient-to-br from-secondary-fixed/65 via-cream-sand to-parchment-white",
+    iconBg: "bg-surface-container-lowest/90 border-secondary/20",
+    iconColor: "text-secondary",
+    icon: "rice_bowl",
+  },
+  "Lauk Utama": {
     gradient:
       "bg-gradient-to-br from-primary/15 via-secondary-container/15 to-cream-sand",
     iconBg: "bg-surface-container-lowest/85 border-primary/20",
     iconColor: "text-primary",
-    icon: "ramen_dining",
+    icon: "skillet",
   },
-  "Dimsum & Camilan": {
+  "Sayur & Pelengkap": {
     gradient:
-      "bg-gradient-to-br from-secondary-container/25 via-secondary-fixed/50 to-cream-sand",
-    iconBg: "bg-surface-container-lowest/85 border-secondary/20",
-    iconColor: "text-secondary",
-    icon: "bakery_dining",
+      "bg-gradient-to-br from-tertiary/15 via-tertiary-fixed/35 to-cream-sand",
+    iconBg: "bg-surface-container-lowest/85 border-tertiary/20",
+    iconColor: "text-tertiary",
+    icon: "eco",
   },
   Minuman: {
     gradient:
-      "bg-gradient-to-br from-tertiary/15 via-tertiary-fixed/40 to-cream-sand",
+      "bg-gradient-to-br from-secondary-container/20 via-tertiary-fixed/35 to-cream-sand",
     iconBg: "bg-surface-container-lowest/85 border-tertiary/20",
     iconColor: "text-tertiary",
     icon: "local_cafe",
@@ -66,9 +74,11 @@ const CATEGORY_PLACEHOLDER_STYLES: Record<
 function mapCustomerCategory(
   categoryId?: string
 ): CustomerMenuItem["category"] {
+  if (categoryId === "nasi") return "Nasi";
+  if (categoryId === "sayur" || categoryId === "dimsum")
+    return "Sayur & Pelengkap";
   if (categoryId === "minuman") return "Minuman";
-  if (categoryId === "dimsum") return "Dimsum & Camilan";
-  return "Mie & Nasi";
+  return "Lauk Utama";
 }
 
 function CustomerMenuContent() {
@@ -180,8 +190,9 @@ function CustomerMenuContent() {
   const categoryCounts = useMemo(() => {
     const counts: Record<CustomerMenuCategory, number> = {
       Semua: menuItems.length,
-      "Mie & Nasi": 0,
-      "Dimsum & Camilan": 0,
+      Nasi: 0,
+      "Lauk Utama": 0,
+      "Sayur & Pelengkap": 0,
       Minuman: 0,
     };
     for (const item of menuItems) {
@@ -378,6 +389,11 @@ function CustomerMenuContent() {
                       </span>
                     </div>
 
+                    <p className="text-[11px] leading-snug text-on-surface-variant">
+                      <span className="font-bold text-primary">Prasmanan</span> —
+                      bebas pilih nasi, lauk, sayur, &amp; minuman sesuai selera.
+                    </p>
+
                     <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
                       <span className="inline-flex items-center gap-1 font-medium">
                         <MaterialIcon
@@ -417,7 +433,7 @@ function CustomerMenuContent() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari mie, dimsum, minuman..."
+                    placeholder="Cari rendang, ayam bakar, sambal ijo..."
                     className="h-10 rounded-full border border-warm-border bg-cream-sand/60 pr-9 pl-10 text-xs text-on-surface placeholder:text-on-surface-variant/65 focus-visible:bg-surface-container-lowest focus-visible:ring-1 focus-visible:ring-primary"
                   />
                   {searchQuery && (
