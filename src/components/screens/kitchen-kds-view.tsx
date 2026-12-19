@@ -27,12 +27,13 @@ export function KitchenKdsView() {
   const [activeStation, setActiveStation] = useState<KdsStation>("all");
   const [orders, setOrders] = useState<RestaurantOrder[]>([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [currentTime, setCurrentTime] = useState(() =>
-    typeof window !== "undefined" ? Date.now() : 0
-  );
+  const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    const frameId = requestAnimationFrame(() => {
+      if (!cancelled) setCurrentTime(Date.now());
+    });
 
     async function load() {
       const data = await fetchOrders();
@@ -50,6 +51,7 @@ export function KitchenKdsView() {
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frameId);
       clearInterval(poll);
       clearInterval(tick);
       window.removeEventListener("kedaios_orders_changed", load);
