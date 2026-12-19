@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,12 +25,15 @@ import {
   type StaffRole,
 } from "@/data/auth-store";
 
-interface StaffGuardProps {
+export interface StaffGuardProps {
   allowedRoles?: StaffRole[];
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
-export function StaffGuard({ allowedRoles, children }: StaffGuardProps) {
+export function StaffGuard({
+  allowedRoles,
+  children,
+}: StaffGuardProps): ReactElement {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -51,7 +60,7 @@ export function StaffGuard({ allowedRoles, children }: StaffGuardProps) {
     };
   }, []);
 
-  async function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       setError("Silakan isi username dan password.");
