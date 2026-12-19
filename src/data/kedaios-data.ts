@@ -8,8 +8,9 @@ export function formatRupiah(amount: number): string {
 
 export type CustomerMenuCategory =
   | "Semua"
-  | "Mie & Nasi"
-  | "Dimsum & Camilan"
+  | "Nasi"
+  | "Lauk Utama"
+  | "Sayur & Pelengkap"
   | "Minuman";
 
 export interface CustomerMenuTag {
@@ -41,8 +42,9 @@ export interface CartItem {
 
 export const CUSTOMER_MENU_CATEGORIES: CustomerMenuCategory[] = [
   "Semua",
-  "Mie & Nasi",
-  "Dimsum & Camilan",
+  "Nasi",
+  "Lauk Utama",
+  "Sayur & Pelengkap",
   "Minuman",
 ];
 
@@ -118,8 +120,8 @@ export interface KdsTicket {
 
 export const KDS_STATIONS: { id: KdsStation; label: string; icon: string }[] = [
   { id: "all", label: "Semua Stasiun", icon: "restaurant_menu" },
-  { id: "wok", label: "Wok & Mie", icon: "skillet" },
-  { id: "dimsum", label: "Dimsum & Kukus", icon: "bakery_dining" },
+  { id: "wok", label: "Lauk & Gulai", icon: "skillet" },
+  { id: "dimsum", label: "Nasi & Prasmanan", icon: "rice_bowl" },
   { id: "minuman", label: "Minuman", icon: "local_cafe" },
 ];
 
@@ -146,8 +148,8 @@ export const POS_TABLES: PosTableItem[] = [];
 /* 5. Admin — Kelola Menu & Stok Harian                                       */
 /* -------------------------------------------------------------------------- */
 
-export type AdminMenuCategory = "all" | "mie" | "nasi" | "dimsum" | "minuman";
-export type AdminKitchenStation = "wok" | "kitchen" | "dimsum" | "bar";
+export type AdminMenuCategory = "all" | "nasi" | "lauk" | "sayur" | "minuman";
+export type AdminKitchenStation = "wok" | "dimsum" | "minuman";
 export type AdminStockStatus = "ready" | "critical" | "empty";
 
 export interface AdminMenuBadge {
@@ -164,7 +166,7 @@ export interface AdminMenuItem {
   categoryLabel: string;
   price: number;
   stock: number;
-  station: "wok" | "kitchen" | "dimsum" | "bar";
+  station: AdminKitchenStation;
   stationLabel: string;
   stationIcon: string;
   image?: string;
@@ -186,9 +188,9 @@ export const ADMIN_MENU_CATEGORIES: {
   label: string;
 }[] = [
   { id: "all", label: "Semua Menu" },
-  { id: "mie", label: "Mie & Kwetiau" },
-  { id: "nasi", label: "Nasi Spesial" },
-  { id: "dimsum", label: "Dimsum & Camilan" },
+  { id: "nasi", label: "Nasi" },
+  { id: "lauk", label: "Lauk Utama" },
+  { id: "sayur", label: "Sayur & Pelengkap" },
   { id: "minuman", label: "Minuman" },
 ];
 
