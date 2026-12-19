@@ -47,18 +47,32 @@ const STATION_META: Record<
   AdminKitchenStation,
   { label: string; icon: string }
 > = {
-  wok: { label: "Wok & Mie", icon: "skillet" },
-  dimsum: { label: "Dimsum Kukus", icon: "bento" },
-  kitchen: { label: "Dapur Utama", icon: "soup_kitchen" },
-  bar: { label: "Bar Minuman", icon: "local_bar" },
+  wok: { label: "Lauk & Gulai", icon: "skillet" },
+  dimsum: { label: "Nasi & Prasmanan", icon: "rice_bowl" },
+  minuman: { label: "Minuman", icon: "local_cafe" },
 };
 
 const CATEGORY_META: Record<Exclude<AdminMenuCategory, "all">, string> = {
-  mie: "Mie & Kwetiau",
-  nasi: "Nasi Spesial",
-  dimsum: "Dimsum & Camilan",
+  nasi: "Nasi",
+  lauk: "Lauk Utama",
+  sayur: "Sayur & Pelengkap",
   minuman: "Minuman",
 };
+
+function normalizeCategory(
+  categoryId?: string
+): Exclude<AdminMenuCategory, "all"> {
+  if (categoryId === "nasi") return "nasi";
+  if (categoryId === "sayur" || categoryId === "dimsum") return "sayur";
+  if (categoryId === "minuman") return "minuman";
+  return "lauk";
+}
+
+function normalizeStation(station?: string): AdminKitchenStation {
+  if (station === "dimsum") return "dimsum";
+  if (station === "minuman" || station === "bar") return "minuman";
+  return "wok";
+}
 
 function getStockStatus(stock: number): AdminStockStatus {
   if (stock === 0) return "empty";
@@ -75,8 +89,8 @@ function mapApiMenu(raw: {
   station?: string;
   image?: string;
 }): AdminMenuItem {
-  const category = (raw.categoryId || "mie") as Exclude<AdminMenuCategory, "all">;
-  const station = (raw.station || "wok") as AdminKitchenStation;
+  const category = normalizeCategory(raw.categoryId);
+  const station = normalizeStation(raw.station);
   return {
     id: raw.id,
     name: raw.name,
@@ -86,7 +100,7 @@ function mapApiMenu(raw: {
     price: raw.price,
     stock: raw.stock || 0,
     station,
-    stationLabel: STATION_META[station]?.label || "Dapur",
+    stationLabel: STATION_META[station]?.label || "Lauk & Gulai",
     stationIcon: STATION_META[station]?.icon || "skillet",
     image: raw.image,
     imageAlt: raw.name,
@@ -154,8 +168,8 @@ export function AdminMenuStockView() {
   const [formName, setFormName] = useState("");
   const [formSku, setFormSku] = useState("");
   const [formCategory, setFormCategory] =
-    useState<Exclude<AdminMenuCategory, "all">>("mie");
-  const [formPrice, setFormPrice] = useState("35000");
+    useState<Exclude<AdminMenuCategory, "all">>("lauk");
+  const [formPrice, setFormPrice] = useState("18000");
   const [formStock, setFormStock] = useState("20");
   const [formStation, setFormStation] = useState<AdminKitchenStation>("wok");
 
@@ -298,8 +312,8 @@ export function AdminMenuStockView() {
     setEditingItem(null);
     setFormName("");
     setFormSku(`SKU: QQ-NEW-0${items.length + 1}`);
-    setFormCategory("mie");
-    setFormPrice("35000");
+    setFormCategory("lauk");
+    setFormPrice("18000");
     setFormStock("20");
     setFormStation("wok");
     setFormOpen(true);
@@ -569,10 +583,9 @@ export function AdminMenuStockView() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Stasiun: Semua</SelectItem>
-              <SelectItem value="wok">Wok &amp; Mie</SelectItem>
-              <SelectItem value="dimsum">Dimsum Kukus</SelectItem>
-              <SelectItem value="kitchen">Dapur Utama</SelectItem>
-              <SelectItem value="bar">Bar Minuman</SelectItem>
+              <SelectItem value="wok">Lauk &amp; Gulai</SelectItem>
+              <SelectItem value="dimsum">Nasi &amp; Prasmanan</SelectItem>
+              <SelectItem value="minuman">Minuman</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -868,7 +881,7 @@ export function AdminMenuStockView() {
                 id="form-name"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="Mis. Kwetiau Goreng Seafood"
+                placeholder="Mis. Rendang Daging Sapi"
                 className="mt-1 h-8 text-xs bg-surface-container-lowest"
                 required
               />
@@ -904,9 +917,9 @@ export function AdminMenuStockView() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="mie">Mie &amp; Kwetiau</SelectItem>
-                    <SelectItem value="nasi">Nasi Spesial</SelectItem>
-                    <SelectItem value="dimsum">Dimsum &amp; Camilan</SelectItem>
+                    <SelectItem value="nasi">Nasi</SelectItem>
+                    <SelectItem value="lauk">Lauk Utama</SelectItem>
+                    <SelectItem value="sayur">Sayur &amp; Pelengkap</SelectItem>
                     <SelectItem value="minuman">Minuman</SelectItem>
                   </SelectContent>
                 </Select>
@@ -956,10 +969,9 @@ export function AdminMenuStockView() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="wok">Wok &amp; Mie</SelectItem>
-                  <SelectItem value="dimsum">Dimsum Kukus</SelectItem>
-                  <SelectItem value="kitchen">Dapur Utama</SelectItem>
-                  <SelectItem value="bar">Bar Minuman</SelectItem>
+                  <SelectItem value="wok">Lauk &amp; Gulai</SelectItem>
+                  <SelectItem value="dimsum">Nasi &amp; Prasmanan</SelectItem>
+                  <SelectItem value="minuman">Minuman</SelectItem>
                 </SelectContent>
               </Select>
             </div>
