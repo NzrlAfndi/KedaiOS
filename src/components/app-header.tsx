@@ -39,16 +39,26 @@ export function AppHeader() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [tableQrOpen, setTableQrOpen] = useState(false);
-  const [authUser, setAuthUser] = useState<AuthUser | null>(() => getStoredAuthUser());
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [hasActiveOrder, setHasActiveOrder] = useState(false);
 
   useEffect(() => {
+    const syncStoredUser = () => {
+      setAuthUser(getStoredAuthUser());
+      setMounted(true);
+    };
+    const frameId = requestAnimationFrame(syncStoredUser);
+
     function onAuthChange(e: Event) {
       const custom = e as CustomEvent<AuthUser | null>;
       setAuthUser(custom.detail);
     }
     window.addEventListener("kedaios_auth_changed", onAuthChange);
-    return () => window.removeEventListener("kedaios_auth_changed", onAuthChange);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("kedaios_auth_changed", onAuthChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -221,33 +231,34 @@ export function AppHeader() {
             )}
 
             {/* Staff Authentication Status / Portal Access */}
-            {authUser ? (
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-warm-border bg-cream-sand pl-2.5 pr-1 py-0.5 shadow-xs">
-                <span className="h-2 w-2 rounded-full bg-tertiary" />
-                <span className="text-[11px] font-bold text-on-surface truncate max-w-[140px]">
-                  {authUser.name.split(" ")[0]} ({authUser.role.toUpperCase()})
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLogout}
-                  className="h-6 px-2 text-[10px] font-bold text-error hover:bg-error-container/20 rounded-full"
-                  title="Logout Akun Staf"
+            {mounted &&
+              (authUser ? (
+                <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-warm-border bg-cream-sand pl-2.5 pr-1 py-0.5 shadow-xs">
+                  <span className="h-2 w-2 rounded-full bg-tertiary" />
+                  <span className="text-[11px] font-bold text-on-surface truncate max-w-[140px]">
+                    {authUser.name.split(" ")[0]} ({authUser.role.toUpperCase()})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleLogout}
+                    className="h-6 px-2 text-[10px] font-bold text-error hover:bg-error-container/20 rounded-full"
+                    title="Logout Akun Staf"
+                  >
+                    Keluar
+                  </Button>
+                </div>
+              ) : (
+                <Link
+                  href="/kasir"
+                  className="hidden sm:inline-flex h-8 items-center gap-1 rounded-lg border border-warm-border/70 bg-cream-sand/50 px-2.5 text-[11px] font-semibold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
+                  title="Masuk ke portal operasional kasir, dapur, dan admin"
                 >
-                  Keluar
-                </Button>
-              </div>
-            ) : (
-              <Link
-                href="/kasir"
-                className="hidden sm:inline-flex h-8 items-center gap-1 rounded-lg border border-warm-border/70 bg-cream-sand/50 px-2.5 text-[11px] font-semibold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
-                title="Masuk ke portal operasional kasir, dapur, dan admin"
-              >
-                <MaterialIcon name="lock" className="text-xs" />
-                <span>Portal Staf</span>
-              </Link>
-            )}
+                  <MaterialIcon name="lock" className="text-xs" />
+                  <span>Portal Staf</span>
+                </Link>
+              ))}
 
             {/* Mobile Menu Hamburger */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
