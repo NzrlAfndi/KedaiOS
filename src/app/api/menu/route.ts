@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authorize } from "@/lib/api-auth";
 import { DEFAULT_PADANG_MENU_ITEMS } from "@/data/kedaios-data";
 
 const CATEGORY_NAMES: Record<string, string> = {
@@ -8,6 +9,51 @@ const CATEGORY_NAMES: Record<string, string> = {
   sayur: "Sayur & Pelengkap",
   minuman: "Minuman",
 };
+
+const VALID_STATIONS = new Set(["wok", "dimsum", "minuman"]);
+
+class MenuInputError extends Error {
+  status = 400;
+}
+
+function parsePrice(value: unknown): number {
+  const price = Number(value);
+  if (!Number.isInteger(price) || price <= 0) {
+    throw new MenuInputError("Harga menu harus berupa angka bulat lebih dari 0.");
+  }
+  return price;
+}
+
+function parseStock(value: unknown): number {
+  const stock = Number(value);
+  if (!Number.isInteger(stock) || stock < 0) {
+    throw new MenuInputError("Stok menu harus berupa angka bulat minimal 0.");
+  }
+  return stock;
+}
+
+function parseStation(value: unknown): string {
+  const station = String(value || "wok");
+  if (!VALID_STATIONS.has(station)) {
+    throw new MenuInputError("Stasiun dapur tidak valid (wok | dimsum | minuman).");
+  }
+  return station;
+}
+
+function parseName(value: unknown): string {
+  const name = String(value ?? "").trim();
+  if (!name) throw new MenuInputError("Nama menu wajib diisi.");
+  return name;
+}
+
+function isPrismaErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === code
+  );
+}
 
 export async function GET() {
   await connection();
@@ -63,30 +109,41 @@ async function ensureCategory(categoryId: string) {
 }
 
 export async function POST(req: Request) {
+  const auth = await authorize(["admin"]);
+  if ("error" in auth) return auth.error;
+
   try {
     const body = await req.json();
-    const categoryId = String(body.categoryId || "lauk");
+    const categoryId = String(body.categoryId || "lauk").trim() || "lauk";
+
+    const name = parseName(body.name);
+    const price = parsePrice(body.price);
+    const stock = parseStock(body.stock ?? 0);
+    const station = parseStation(body.station);
 
     await ensureCategory(categoryId);
 
     const item = await prisma.menuItem.create({
       data: {
-        name: String(body.name || "").trim(),
-        price: Number(body.price),
+        name,
+        price,
         categoryId,
         description: body.description ? String(body.description) : null,
         image: body.image ? String(body.image) : null,
         badge: body.badge ? String(body.badge) : null,
         badgeTone: body.badgeTone ? String(body.badgeTone) : null,
-        station: body.station || "wok",
+        station,
         isAvailable: body.isAvailable ?? true,
-        stock: Number(body.stock || 0),
+        stock,
       },
       include: { category: true },
     });
 
     return NextResponse.json(item, { status: 201 });
   } catch (error) {
+    if (error instanceof MenuInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return NextResponse.json(
       { error: "Gagal menyimpan menu ke database", detail: String(error) },
       { status: 500 }
@@ -95,6 +152,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const auth = await authorize(["admin"]);
+  if ("error" in auth) return auth.error;
+
   try {
     const body = await req.json();
     const { id } = body;
@@ -110,8 +170,8 @@ export async function PATCH(req: Request) {
     const item = await prisma.menuItem.update({
       where: { id: String(id) },
       data: {
-        ...(body.name !== undefined && { name: String(body.name).trim() }),
-        ...(body.price !== undefined && { price: Number(body.price) }),
+        ...(body.name !== undefined && { name: parseName(body.name) }),
+        ...(body.price !== undefined && { price: parsePrice(body.price) }),
         ...(body.categoryId !== undefined && { categoryId: String(body.categoryId) }),
         ...(body.description !== undefined && {
           description: body.description ? String(body.description) : null,
@@ -119,8 +179,14 @@ export async function PATCH(req: Request) {
         ...(body.image !== undefined && {
           image: body.image ? String(body.image) : null,
         }),
-        ...(body.station !== undefined && { station: String(body.station) }),
-        ...(body.stock !== undefined && { stock: Number(body.stock) }),
+        ...(body.badge !== undefined && {
+          badge: body.badge ? String(body.badge) : null,
+        }),
+        ...(body.badgeTone !== undefined && {
+          badgeTone: body.badgeTone ? String(body.badgeTone) : null,
+        }),
+        ...(body.station !== undefined && { station: parseStation(body.station) }),
+        ...(body.stock !== undefined && { stock: parseStock(body.stock) }),
         ...(body.isAvailable !== undefined && {
           isAvailable: Boolean(body.isAvailable),
         }),
@@ -130,14 +196,23 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json(item);
   } catch (error) {
+    if (error instanceof MenuInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (isPrismaErrorCode(error, "P2025")) {
+      return NextResponse.json({ error: "Menu tidak ditemukan." }, { status: 404 });
+    }
     return NextResponse.json(
       { error: "Gagal memperbarui menu", detail: String(error) },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }
 
 export async function DELETE(req: Request) {
+  const auth = await authorize(["admin"]);
+  if ("error" in auth) return auth.error;
+
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -147,9 +222,21 @@ export async function DELETE(req: Request) {
     await prisma.menuItem.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (isPrismaErrorCode(error, "P2025")) {
+      return NextResponse.json({ error: "Menu tidak ditemukan." }, { status: 404 });
+    }
+    if (isPrismaErrorCode(error, "P2003")) {
+      return NextResponse.json(
+        {
+          error:
+            "Menu tidak dapat dihapus karena sudah pernah dipakai pada riwayat pesanan. Nonaktifkan saja stoknya.",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: "Gagal menghapus menu", detail: String(error) },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }

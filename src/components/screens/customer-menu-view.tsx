@@ -19,8 +19,11 @@ import {
   type CustomerMenuItem,
 } from "@/data/kedaios-data";
 import {
+  clearTableSession,
+  fetchTableSession,
   getActiveCustomerTable,
   setActiveCustomerTable,
+  verifyTableQr,
 } from "@/data/table-store";
 import {
   createCustomerOrder,
@@ -81,14 +84,20 @@ function mapCustomerCategory(
   return "Lauk Utama";
 }
 
+function normalizeTableParam(value: string): string {
+  const digits = value.replace(/[^\d]/g, "");
+  if (!digits) return value;
+  return digits.padStart(2, "0");
+}
+
 function CustomerMenuContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramTable = searchParams?.get("meja") || searchParams?.get("table");
+  const paramQr = searchParams?.get("qr");
   const [hydrated, setHydrated] = useState(false);
-  const [activeTable, setActiveTableState] = useState<string | null>(() =>
-    paramTable ? paramTable.replace(/[^\d]/g, "") || paramTable : null
-  );
+  const [activeTable, setActiveTableState] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
 
   // Staff yang sudah login tidak boleh mengakses halaman pelanggan
   useEffect(() => {
@@ -164,21 +173,62 @@ function CustomerMenuContent() {
     return () => cancelAnimationFrame(frameId);
   }, [loadMenu]);
 
-  // Sync stored table on client after hydration or when URL/table changes externally
+  // Verifikasi sesi meja lewat token QR (cookie httpOnly) sebelum menampilkan menu
   useEffect(() => {
-    const frameId = requestAnimationFrame(() => {
-      if (paramTable) {
-        const clean = paramTable.replace(/[^\d]/g, "") || paramTable;
-        setActiveCustomerTable(clean);
-        setActiveTableState(clean);
-      } else {
-        const stored = getActiveCustomerTable();
-        if (stored) {
-          setActiveTableState(stored);
+    let cancelled = false;
+
+    async function resolveTableSession() {
+      const normalizedParam = paramTable ? normalizeTableParam(paramTable) : null;
+
+      if (normalizedParam && paramQr) {
+        const result = await verifyTableQr(normalizedParam, paramQr);
+        if (cancelled) return;
+        if (result.ok) {
+          setActiveCustomerTable(result.tableNum);
+          setActiveTableState(result.tableNum);
+          setSessionError(null);
+          // Sembunyikan token QR dari address bar agar tidak ikut tersalin/terbaca
+          router.replace(
+            `/pelanggan/menu?meja=${encodeURIComponent(result.tableNum)}`
+          );
+        } else {
+          setActiveCustomerTable(null);
+          setActiveTableState(null);
+          setSessionError(result.error);
         }
+        setHydrated(true);
+        return;
+      }
+
+      const sessionTable = await fetchTableSession();
+      if (cancelled) return;
+
+      if (sessionTable) {
+        if (!normalizedParam || normalizedParam === sessionTable) {
+          setActiveCustomerTable(sessionTable);
+          setActiveTableState(sessionTable);
+          setSessionError(null);
+        } else {
+          setActiveTableState(null);
+          setSessionError(
+            "Nomor meja di link tidak sesuai dengan sesi QR Anda. Silakan scan QR yang tertempel di meja yang dituju."
+          );
+        }
+      } else if (normalizedParam) {
+        setActiveCustomerTable(null);
+        setActiveTableState(null);
+        setSessionError(
+          "Link meja tidak valid. Silakan scan QR yang tertempel di meja Anda untuk mulai memesan."
+        );
+      } else {
+        // localStorage tanpa cookie sesi valid = kedaluwarsa/dipalsukan
+        if (getActiveCustomerTable()) setActiveCustomerTable(null);
+        setActiveTableState(null);
       }
       setHydrated(true);
-    });
+    }
+
+    void resolveTableSession();
 
     const onTableChange = (e: Event) => {
       const customEvent = e as CustomEvent<string | null>;
@@ -187,10 +237,10 @@ function CustomerMenuContent() {
 
     window.addEventListener("kedaios_active_table_changed", onTableChange);
     return () => {
-      cancelAnimationFrame(frameId);
+      cancelled = true;
       window.removeEventListener("kedaios_active_table_changed", onTableChange);
     };
-  }, [paramTable]);
+  }, [paramTable, paramQr, router]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CustomerMenuCategory, number> = {
@@ -328,13 +378,16 @@ function CustomerMenuContent() {
     await loadMenu(false);
   }
 
-  function handleRescanTable() {
+  async function handleRescanTable() {
+    await clearTableSession();
     setActiveCustomerTable(null);
     setActiveTableState(null);
+    setSessionError(null);
+    router.replace("/pelanggan/menu");
   }
 
-  // Tunggu hidrasi klien sebelum menentukan layar scan QR agar SSR dan klien identik
-  if (!hydrated && !activeTable) {
+  // Tunggu hidrasi & verifikasi sesi meja sebelum menampilkan menu atau layar scan
+  if (!hydrated) {
     return (
       <div className="bg-culinary-backdrop flex min-h-[calc(100vh-8.5rem)] w-full flex-col items-center justify-center gap-3 px-4 py-12 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-warm-border bg-surface-container-lowest shadow-warm-sm">
@@ -350,15 +403,9 @@ function CustomerMenuContent() {
     );
   }
 
-  // If no table scanned yet, display the table QR scan / selection screen
+  // If no verified table session yet, display the QR scan instruction screen
   if (!activeTable) {
-    return (
-      <CustomerQrScanView
-        onTableSelected={(tableNum) => {
-          setActiveTableState(tableNum);
-        }}
-      />
-    );
+    return <CustomerQrScanView errorMessage={sessionError} />;
   }
 
   return (
@@ -410,7 +457,7 @@ function CustomerMenuContent() {
                       <span className="text-warm-border">•</span>
                       <button
                         type="button"
-                        onClick={handleRescanTable}
+                        onClick={() => void handleRescanTable()}
                         title="Ganti atau scan ulang meja"
                         className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-warm-border bg-cream-sand px-3 text-[11px] font-bold text-on-surface-variant transition-colors hover:border-primary/40 hover:bg-parchment-white hover:text-primary"
                       >

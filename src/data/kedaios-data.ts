@@ -660,6 +660,7 @@ export interface FinanceTransaction {
   cashier: string;
   cashierGroup: "Rina S. (Shift Siang)" | "Dimas A. (Shift Pagi)" | string;
   status: "Berhasil";
+  createdAt?: string;
 }
 
 export const FINANCE_TRANSACTIONS: FinanceTransaction[] = [];

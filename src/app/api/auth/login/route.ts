@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
+import {
+  SESSION_COOKIE,
+  createSessionToken,
+  sessionCookieOptions,
+  type StaffRole,
+} from "@/lib/session";
 
 export async function POST(req: Request) {
   try {
@@ -24,11 +30,22 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({
+    const role: StaffRole =
+      user.role === "kasir" || user.role === "dapur" || user.role === "admin"
+        ? user.role
+        : "kasir";
+
+    const response = NextResponse.json({
       username: user.username,
       name: user.name,
-      role: user.role,
+      role,
     });
+    response.cookies.set(
+      SESSION_COOKIE,
+      createSessionToken({ username: user.username, name: user.name, role }),
+      sessionCookieOptions()
+    );
+    return response;
   } catch (error) {
     console.error("Login gagal:", error);
     return NextResponse.json(

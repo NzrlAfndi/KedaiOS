@@ -82,13 +82,15 @@ export function OrderTrackingView() {
     };
   }, [hydrated, activeTable]);
 
+  const hasRemainingTime = remainingSeconds > 0;
+
   useEffect(() => {
-    if (remainingSeconds <= 0) return;
+    if (!hasRemainingTime) return;
     const interval = setInterval(() => {
       setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(interval);
-  }, [remainingSeconds]);
+  }, [hasRemainingTime]);
 
   // Status antrean hanya tersedia setelah pelanggan memesan & pesanan masuk dapur
   useEffect(() => {

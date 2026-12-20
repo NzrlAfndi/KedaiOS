@@ -143,7 +143,8 @@ export function AppHeader() {
     return [];
   }, [authUser, hasActiveOrder]);
 
-  const canManageTables = authUser && authUser.role === "kasir";
+  const canManageTables =
+    authUser && (authUser.role === "kasir" || authUser.role === "admin");
 
   const brandHref = authUser ? getRoleDefaultPath(authUser.role) : "/";
 

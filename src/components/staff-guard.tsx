@@ -19,8 +19,8 @@ import { MaterialIcon } from "@/components/material-icon";
 import {
   authenticateStaff,
   getRoleDefaultPath,
-  getStoredAuthUser,
   logoutStaff,
+  verifyStaffSession,
   type AuthUser,
   type StaffRole,
 } from "@/data/auth-store";
@@ -44,8 +44,11 @@ export function StaffGuard({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const frameId = requestAnimationFrame(() => {
-      setUser(getStoredAuthUser());
+    let cancelled = false;
+    const frameId = requestAnimationFrame(async () => {
+      const verified = await verifyStaffSession();
+      if (cancelled) return;
+      setUser(verified);
       setHydrated(true);
     });
 
@@ -55,6 +58,7 @@ export function StaffGuard({
     }
     window.addEventListener("kedaios_auth_changed", onAuthChange);
     return () => {
+      cancelled = true;
       cancelAnimationFrame(frameId);
       window.removeEventListener("kedaios_auth_changed", onAuthChange);
     };

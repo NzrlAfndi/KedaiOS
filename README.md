@@ -4,7 +4,7 @@
 
 ## Fitur Utama
 
-- **Pelanggan (E-Menu & Tracking Antrean):** Pindai/pilih meja (`?meja=01`), telusuri katalog berdasarkan kategori, validasi stok real-time (menu habis otomatis dinonaktifkan), kirim pesanan langsung ke dapur, dan pantau progres antrean secara berkala.
+- **Pelanggan (E-Menu & Tracking Antrean):** Wajib memindai **QR fisik meja** (berisi token rahasia unik per meja; tautan `?meja=01` tanpa token tidak dapat dipakai memesan), telusuri katalog berdasarkan kategori, validasi stok real-time (menu habis otomatis dinonaktifkan), kirim pesanan langsung ke dapur, dan pantau progres antrean secara berkala.
 - **Dapur (KDS):** Kanban 3 tahap (*Pesanan Masuk → Sedang Dimasak → Siap Disajikan*), filter per stasiun (`Wok & Mie`, `Dimsum & Kukus`, `Minuman`), timer otomatis, dan sinkronisasi polling setiap 5 detik.
 - **Kasir (POS & Manajemen Meja):** Pemantauan status meja dan pesanan secara real-time (polling 5 detik), kalkulasi diskon/PB1 (10%), pembayaran Tunai/QRIS/Kartu dengan pencatatan kasir aktif, serta pembuat & pencetak QR meja.
 - **Admin (Menu, Stok & Laporan Keuangan):** Pengelolaan katalog menu dan stok harian yang tersinkron dengan pemesanan pelanggan, grafik omzet per jam, komposisi metode pembayaran, rekonsiliasi tutup kasir, dan ekspor laporan transaksi ke file `.csv` (UTF-8 BOM, siap dibuka di Microsoft Excel).
@@ -14,7 +14,7 @@
 - **Framework:** Next.js 16 (App Router, React Compiler) & React 19
 - **Bahasa:** TypeScript 5
 - **Styling & UI:** Tailwind CSS v4, Radix UI, Shadcn UI, Lucide Icons, Material Symbols
-- **Database & ORM:** PostgreSQL & Prisma 6
+- **Database & ORM:** Supabase PostgreSQL & Prisma 6
 - **Utilitas:** `qrcode` (pembuatan QR meja), `node:crypto` (`scrypt` password hashing & ID pesanan unik)
 
 ## Prasyarat
@@ -24,11 +24,31 @@
 
 ## Konfigurasi Environment (`.env`)
 
-Buat file `.env` di root proyek (jangan commit `.env` ke repositori) dengan format berikut:
+Salin `.env.example` menjadi `.env`, lalu isi kredensial **Supabase** Anda:
 
 ```env
-DATABASE_URL="postgresql://postgres:password_anda@localhost:5432/kedaios?schema=public"
+# Transaction Pooler (port 6543) untuk runtime aplikasi Next.js
+DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD_URL_ENCODED>@aws-0-<REGION>.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1&sslmode=require"
+
+# Session Pooler (port 5432) untuk prisma db push / migrate / seed
+DIRECT_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD_URL_ENCODED>@aws-0-<REGION>.pooler.supabase.com:5432/postgres?sslmode=require"
+
+# Secret penandatangan cookie sesi staf (minimal 32 karakter acak)
+AUTH_SECRET="ganti-dengan-string-acak-panjang-minimal-32-karakter"
+
+# URL publik aplikasi untuk QR meja (tanpa trailing slash)
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 ```
+
+Catatan Supabase:
+
+- Ambil connection string dari **Supabase Dashboard → Project Settings → Database → Connection string**.
+- `DATABASE_URL` memakai **Transaction Pooler** (port `6543`) dan wajib `sslmode=require` agar Prisma bisa terhubung.
+- `DIRECT_URL` memakai **Session Pooler** (port `5432`) karena Prisma `db push`/migrasi tidak kompatibel dengan transaction pooling.
+- Jika password mengandung karakter khusus (`#`, `@`, `:`, `/`, `?`), lakukan URL-encode (contoh `#` → `%23`).
+- Ganti `NEXT_PUBLIC_APP_URL` dengan domain produksi saat deploy agar QR meja mengarah ke domain yang benar.
+
+> `.env` tidak di-commit ke repositori (sudah di-ignore). Jangan pernah membagikan password database asli; segera reset password di Supabase bila pernah bocor.
 
 ## Instalasi & Menjalankan Proyek
 
@@ -44,7 +64,7 @@ DATABASE_URL="postgresql://postgres:password_anda@localhost:5432/kedaios?schema=
    npm run db:push
    ```
 
-3. **Isi data awal (akun staf, kategori, meja `M01`–`M06`, dan menu khas Qiu-Qiu):**
+3. **Isi data awal (akun staf, kategori, 8 meja `M01`–`M08`, dan menu khas Padang):**
 
    ```bash
    npm run db:seed
@@ -62,14 +82,21 @@ DATABASE_URL="postgresql://postgres:password_anda@localhost:5432/kedaios?schema=
 
 | Peran | Rute | Deskripsi |
 | --- | --- | --- |
-| **Pelanggan** | `/` atau `/pelanggan/menu` | Pemindaian/pemilihan meja & katalog E-Menu pemesanan mandiri |
+| **Pelanggan** | `/` atau `/pelanggan/menu` | Pindai QR fisik meja (token unik diverifikasi server) & katalog E-Menu pemesanan mandiri |
 | **Pelanggan** | `/pelanggan/antrean` | Pelacakan status antrean dapur dan rincian tagihan meja aktif |
 | **Dapur** | `/dapur` | Kitchen Display System (KDS) untuk mengelola antrean masak per stasiun |
 | **Kasir** | `/kasir` | Point of Sale (POS), pemantauan status meja, QR meja, dan verifikasi pembayaran |
 | **Admin** | `/admin/menu` | Manajemen katalog menu, harga, stasiun dapur, dan kontrol stok harian |
 | **Admin** | `/admin/laporan` | Ringkasan omzet, riwayat transaksi kasir, tutup kasir, dan ekspor CSV |
 
-> Rute staf (`/dapur`, `/kasir`, `/admin/*`) dilindungi oleh `StaffGuard` dengan isolasi akses berbasis peran (*role-based access*).
+> Rute staf (`/dapur`, `/kasir`, `/admin/*`) dilindungi oleh `StaffGuard` dan sesi cookie httpOnly; seluruh API juga memverifikasi peran di server.
+
+### Keamanan Pemesanan QR Meja
+
+- Setiap meja memiliki `qrToken` rahasia (32 karakter heksadesimal) yang hanya tertanam di QR fisik meja dan hanya dikirim ke staf kasir/admin melalui API terautentikasi.
+- Saat QR dipindai, halaman memanggil `POST /api/tables/session` untuk memverifikasi token lalu menyimpan sesi meja di cookie `httpOnly` (berlaku 4 jam). Token langsung dihapus dari address bar.
+- `POST /api/orders` dan `GET /api/orders?table=...` menolak permintaan tanpa sesi meja yang valid, sehingga orang yang hanya tahu link `?meja=01` dari rumah tidak dapat memesan atau melihat pesanan meja tersebut.
+- Jika QR/link meja bocor, kasir/admin dapat menekan tombol **Reset QR** di dialog Kelola Meja; token lama langsung tidak berlaku dan QR baru perlu dicetak ulang.
 
 ## Akun Login Default (Demo)
 

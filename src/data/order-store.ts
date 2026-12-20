@@ -75,16 +75,26 @@ export async function fetchOrders(): Promise<RestaurantOrder[]> {
 export async function fetchActiveOrderByTable(
   tableNum: string
 ): Promise<RestaurantOrder | null> {
-  const orders = await fetchOrders();
   const clean = tableNum.replace(/[^\d]/g, "") || tableNum;
   const padded = clean.padStart(2, "0");
-  return (
-    orders.find(
-      (o) =>
-        (o.tableNum === clean || o.tableNum === padded) &&
-        o.paymentStatus === "unpaid"
-    ) || null
-  );
+  try {
+    const res = await fetch(`/api/orders?table=${encodeURIComponent(padded)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data)) return null;
+    const orders = data.map((row) => normalizeOrder(row as Record<string, unknown>));
+    return (
+      orders.find(
+        (o) =>
+          (o.tableNum === clean || o.tableNum === padded) &&
+          o.paymentStatus === "unpaid"
+      ) || null
+    );
+  } catch {
+    return null;
+  }
 }
 
 export async function createCustomerOrder(
@@ -94,31 +104,6 @@ export async function createCustomerOrder(
 ): Promise<RestaurantOrder | null> {
   const cleanNum = tableNum.replace(/[^\d]/g, "") || tableNum;
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const tax = Math.round(subtotal * 0.1);
-  const total = subtotal + tax;
-
-  const firstItemName = (items[0]?.name || "").toLowerCase();
-  const station: "wok" | "dimsum" | "minuman" =
-    firstItemName.includes("teh") ||
-    firstItemName.includes("jeruk") ||
-    firstItemName.includes("timun") ||
-    firstItemName.includes("air") ||
-    firstItemName.includes("es ") ||
-    firstItemName.includes("minum")
-      ? "minuman"
-      : firstItemName.includes("nasi") ||
-        firstItemName.includes("sayur") ||
-        firstItemName.includes("daun") ||
-        firstItemName.includes("perkedel") ||
-        firstItemName.includes("sambal") ||
-        firstItemName.includes("kerupuk") ||
-        firstItemName.includes("nangka") ||
-        firstItemName.includes("tahu") ||
-        firstItemName.includes("tempe")
-      ? "dimsum"
-      : "wok";
-
   try {
     const res = await fetch("/api/orders", {
       method: "POST",
@@ -126,13 +111,10 @@ export async function createCustomerOrder(
       body: JSON.stringify({
         tableNum: cleanNum,
         items: items.map((item) => ({
-          ...item,
           menuItemId: item.menuItemId || item.id,
+          qty: item.qty,
+          note: item.note,
         })),
-        station,
-        subtotal,
-        tax,
-        total,
       }),
     });
     const data = await res.json().catch(() => null);

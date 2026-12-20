@@ -43,6 +43,7 @@ export function AdminFinanceView() {
   const [tableSearch, setTableSearch] = useState("");
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastSync, setLastSync] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +54,12 @@ export function AdminFinanceView() {
         const data = await res.json();
         if (!cancelled && Array.isArray(data)) {
           setTransactions(data);
+          setLastSync(
+            new Date().toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          );
         }
       } catch {
         // Keep the current list; the empty state is shown when nothing loads.
@@ -85,6 +92,16 @@ export function AdminFinanceView() {
 
   const filteredTransactions = useMemo(() => {
     const q = tableSearch.toLowerCase().trim();
+    const now = new Date();
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const startOfYesterday = startOfToday - dayMs;
+    const startOf7Days = startOfToday - 6 * dayMs;
+
     return transactions.filter((tx) => {
       const matchesPayment =
         paymentFilter === "Semua Pembayaran" ||
@@ -96,9 +113,26 @@ export function AdminFinanceView() {
         tx.id.toLowerCase().includes(q) ||
         tx.tableLabel.toLowerCase().includes(q) ||
         tx.itemsSummary.toLowerCase().includes(q);
-      return matchesPayment && matchesCashier && matchesQuery;
+
+      let matchesDate = true;
+      if (tx.createdAt) {
+        const ts = new Date(tx.createdAt).getTime();
+        if (!Number.isNaN(ts)) {
+          if (
+            dateRange === "Hari Ini (Shift Siang)" ||
+            dateRange === "Hari Ini (Semua Shift)"
+          ) {
+            matchesDate = ts >= startOfToday;
+          } else if (dateRange === "Kemarin") {
+            matchesDate = ts >= startOfYesterday && ts < startOfToday;
+          } else if (dateRange === "7 Hari Terakhir") {
+            matchesDate = ts >= startOf7Days;
+          }
+        }
+      }
+      return matchesPayment && matchesCashier && matchesQuery && matchesDate;
     });
-  }, [transactions, paymentFilter, cashierFilter, tableSearch]);
+  }, [transactions, paymentFilter, cashierFilter, tableSearch, dateRange]);
 
   const totalRevenue = filteredTransactions.reduce((sum, t) => sum + t.total, 0);
   const totalCount = filteredTransactions.length;
@@ -353,7 +387,7 @@ export function AdminFinanceView() {
 
         <div className="flex items-center gap-1.5 rounded-full border border-warm-border bg-surface-container-lowest px-2 py-0.5 text-[11px] text-on-surface-variant">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-tertiary" />
-          <span>Sinkron: 12:51 WIB</span>
+          <span>Sinkron: {lastSync || "--:--"} WIB</span>
         </div>
       </Card>
 

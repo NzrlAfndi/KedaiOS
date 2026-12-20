@@ -240,7 +240,7 @@ function KdsLane({
             </p>
           </Card>
         ) : (
-          orders.map((ord, idx) => {
+          orders.map((ord) => {
             const isReady = ord.status === "ready";
             const elapsedSec = Math.max(0, Math.floor((currentTime - ord.createdAt) / 1000));
             const isUrgent = !isReady && elapsedSec >= 900;
@@ -264,7 +264,7 @@ function KdsLane({
                   <div className="flex min-w-0 flex-col">
                     <div className="flex items-center gap-1.5">
                       <span className="rounded bg-primary px-1.5 py-0 text-[9px] font-black text-on-primary uppercase tracking-wider">
-                        Antrean #{idx + 1}
+                        Antrean #{ord.queueIndex}
                       </span>
                       <span className="truncate text-[10px] font-bold text-on-surface-variant">
                         #{ord.id} • Stasiun {ord.station.toUpperCase()}

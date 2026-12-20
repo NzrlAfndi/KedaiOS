@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -21,6 +22,7 @@ model Table {
   id            String   @id @default(cuid())
   code          String   @unique // e.g. "M01", "M02"
   tableNum      String   // e.g. "01", "02"
+  qrToken       String   @unique // token rahasia di QR fisik meja
   capacity      Int      @default(4)
   capacityLabel String   @default("4K")
   status        String   @default("available") // "available" | "occupied" | "ready"

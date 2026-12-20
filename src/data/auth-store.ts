@@ -45,6 +45,35 @@ export function getStoredAuthUser(): AuthUser | null {
   }
 }
 
+function buildAuthUser(data: {
+  username?: unknown;
+  name?: unknown;
+  role?: unknown;
+}): AuthUser | null {
+  const role = data.role as StaffRole;
+  const meta = ROLE_META[role];
+  if (!meta || typeof data.username !== "string" || typeof data.name !== "string") {
+    return null;
+  }
+  return {
+    username: data.username,
+    role,
+    name: data.name,
+    badge: meta.badge,
+    avatarIcon: meta.avatarIcon,
+  };
+}
+
+function cacheAuthUser(user: AuthUser | null): void {
+  if (typeof window === "undefined") return;
+  if (user) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+  } else {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  }
+  window.dispatchEvent(new CustomEvent("kedaios_auth_changed", { detail: user }));
+}
+
 export async function authenticateStaff(
   usernameInput: string,
   passwordInput: string
@@ -52,7 +81,7 @@ export async function authenticateStaff(
   { success: true; user: AuthUser } | { success: false; message: string }
 > {
   const username = usernameInput.trim().toLowerCase();
-  const password = passwordInput.trim();
+  const password = passwordInput;
 
   if (!username || !password) {
     return { success: false, message: "Silakan isi username dan password." };
@@ -75,23 +104,12 @@ export async function authenticateStaff(
       };
     }
 
-    const role = data.role as StaffRole;
-    const meta = ROLE_META[role];
-    const user: AuthUser = {
-      username: data.username,
-      role,
-      name: data.name,
-      badge: meta?.badge || role,
-      avatarIcon: meta?.avatarIcon || "badge",
-    };
-
-    if (typeof window !== "undefined") {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-      window.dispatchEvent(
-        new CustomEvent("kedaios_auth_changed", { detail: user })
-      );
+    const user = buildAuthUser(data);
+    if (!user) {
+      return { success: false, message: "Peran akun staf tidak dikenali." };
     }
 
+    cacheAuthUser(user);
     return { success: true, user };
   } catch {
     return {
@@ -102,11 +120,33 @@ export async function authenticateStaff(
   }
 }
 
+/**
+ * Memverifikasi sesi staf ke server (cookie httpOnly), bukan sekadar percaya localStorage.
+ */
+export async function verifyStaffSession(): Promise<AuthUser | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (!res.ok) {
+      cacheAuthUser(null);
+      return null;
+    }
+    const data = await res.json();
+    const user = buildAuthUser(data);
+    if (!user) {
+      cacheAuthUser(null);
+      return null;
+    }
+    cacheAuthUser(user);
+    return user;
+  } catch {
+    return null;
+  }
+}
+
 export function logoutStaff(): void {
   if (typeof window !== "undefined") {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    window.dispatchEvent(
-      new CustomEvent("kedaios_auth_changed", { detail: null })
-    );
+    cacheAuthUser(null);
+    void fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
   }
 }

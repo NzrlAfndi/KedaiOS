@@ -113,6 +113,7 @@ export function AdminMenuStockView() {
   const [logs, setLogs] = useState<AdjustmentLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const loadMenu = useCallback(async () => {
     try {
@@ -310,6 +311,7 @@ export function AdminMenuStockView() {
 
   function openAddModal() {
     setEditingItem(null);
+    setFormError(null);
     setFormName("");
     setFormSku(`SKU: QQ-NEW-0${items.length + 1}`);
     setFormCategory("lauk");
@@ -321,6 +323,7 @@ export function AdminMenuStockView() {
 
   function openEditModal(item: AdminMenuItem) {
     setEditingItem(item);
+    setFormError(null);
     setFormName(item.name);
     setFormSku(item.sku);
     setFormCategory(item.category);
@@ -335,58 +338,56 @@ export function AdminMenuStockView() {
     if (saving) return;
 
     const cleanName = formName.trim();
-    if (!cleanName) return;
-    const numericPrice = Math.max(1000, parseInt(formPrice, 10) || 0);
-    const numericStock = Math.max(0, parseInt(formStock, 10) || 0);
+    if (!cleanName) {
+      setFormError("Nama menu wajib diisi.");
+      return;
+    }
+    const numericPrice = Math.round(Number(formPrice));
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setFormError("Harga jual harus berupa angka lebih dari 0.");
+      return;
+    }
+    const numericStock = Math.max(0, Math.floor(Number(formStock) || 0));
     setSaving(true);
+    setFormError(null);
 
-    if (editingItem) {
-      const res = await fetch("/api/menu", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: editingItem.id,
-          name: cleanName,
-          price: numericPrice,
-          categoryId: formCategory,
-          station: formStation,
-          stock: numericStock,
-          isAvailable: numericStock > 0,
-        }),
-      }).catch(() => null);
+    const payload = {
+      name: cleanName,
+      price: numericPrice,
+      categoryId: formCategory,
+      station: formStation,
+      stock: numericStock,
+      isAvailable: numericStock > 0,
+    };
 
-      if (res?.ok) {
-        prependLog(
-          `${cleanName} diperbarui`,
-          `Baru saja • Stok ${numericStock} porsi`,
-          numericStock === 0 ? "primary" : "tertiary"
-        );
-        await loadMenu();
-      }
-    } else {
-      const res = await fetch("/api/menu", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: cleanName,
-          price: numericPrice,
-          categoryId: formCategory,
-          station: formStation,
-          stock: numericStock,
-          isAvailable: numericStock > 0,
-        }),
-      }).catch(() => null);
+    const res = await fetch("/api/menu", {
+      method: editingItem ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        editingItem ? { id: editingItem.id, ...payload } : payload
+      ),
+    }).catch(() => null);
 
-      if (res?.ok) {
-        prependLog(
-          `Menu baru: ${cleanName}`,
-          `Baru saja • Stok awal ${numericStock} porsi`,
-          "tertiary"
-        );
-        await loadMenu();
-      }
+    if (!res?.ok) {
+      const data = res ? await res.json().catch(() => null) : null;
+      setFormError(
+        (data && typeof data.error === "string" && data.error) ||
+          "Gagal menyimpan menu. Pastikan Anda masuk sebagai admin dan database aktif."
+      );
+      setSaving(false);
+      return;
     }
 
+    prependLog(
+      editingItem
+        ? `${cleanName} diperbarui`
+        : `Menu baru: ${cleanName}`,
+      editingItem
+        ? `Baru saja • Stok ${numericStock} porsi`
+        : `Baru saja • Stok awal ${numericStock} porsi`,
+      editingItem && numericStock === 0 ? "primary" : "tertiary"
+    );
+    await loadMenu();
     setSaving(false);
     setFormOpen(false);
   }
@@ -682,6 +683,7 @@ export function AdminMenuStockView() {
                                 src={item.image}
                                 alt={item.imageAlt || item.name}
                                 fill
+                                unoptimized
                                 sizes="40px"
                                 className="object-cover"
                               />
@@ -890,13 +892,13 @@ export function AdminMenuStockView() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label htmlFor="form-sku" className="text-xs font-semibold">
-                  SKU / Kode
+                  SKU / Kode (otomatis)
                 </Label>
                 <Input
                   id="form-sku"
                   value={formSku}
-                  onChange={(e) => setFormSku(e.target.value)}
-                  className="mt-1 h-8 text-xs bg-surface-container-lowest font-mono"
+                  readOnly
+                  className="mt-1 h-8 cursor-not-allowed bg-cream-sand text-xs font-mono text-on-surface-variant"
                 />
               </div>
 
@@ -975,6 +977,16 @@ export function AdminMenuStockView() {
                 </SelectContent>
               </Select>
             </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-1.5 rounded-lg border border-error/20 bg-error-container/25 p-2 text-[11px] font-semibold text-error"
+              >
+                <MaterialIcon name="error" className="mt-0.5 shrink-0 text-sm" />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <DialogFooter className="mt-2 border-t border-warm-border pt-3">
               <Button
