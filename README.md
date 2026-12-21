@@ -52,25 +52,20 @@ Catatan Supabase:
 
 ## Instalasi & Menjalankan Proyek
 
-1. **Install dependensi:**
+1. **Kloning Repositori:**
+
+   ```bash
+   git clone https://github.com/NzrlAfndi/KedaiOS
+   cd KedaiOS
+   ```
+
+2. **Install dependensi:**
 
    ```bash
    npm install
    ```
 
-2. **Sinkronisasi skema Prisma ke PostgreSQL:**
-
-   ```bash
-   npm run db:push
-   ```
-
-3. **Isi data awal (akun staf, kategori, 8 meja `M01`–`M08`, dan menu khas Padang):**
-
-   ```bash
-   npm run db:seed
-   ```
-
-4. **Jalankan server pengembangan:**
+3. **Jalankan server pengembangan:**
 
    ```bash
    npm run dev
@@ -97,16 +92,6 @@ Catatan Supabase:
 - Saat QR dipindai, halaman memanggil `POST /api/tables/session` untuk memverifikasi token lalu menyimpan sesi meja di cookie `httpOnly` (berlaku 4 jam). Token langsung dihapus dari address bar.
 - `POST /api/orders` dan `GET /api/orders?table=...` menolak permintaan tanpa sesi meja yang valid, sehingga orang yang hanya tahu link `?meja=01` dari rumah tidak dapat memesan atau melihat pesanan meja tersebut.
 - Jika QR/link meja bocor, kasir/admin dapat menekan tombol **Reset QR** di dialog Kelola Meja; token lama langsung tidak berlaku dan QR baru perlu dicetak ulang.
-
-## Akun Login Default (Demo)
-
-Akun berikut otomatis dibuat melalui `npm run db:seed`:
-
-| Peran | Username | Password | Nama Staf | Rute Default |
-| --- | --- | --- | --- | --- |
-| **Kasir** | `kasir` | `kasir123` | Rina Setyowati | `/kasir` |
-| **Dapur** | `dapur` | `dapur123` | Rama Wijaya | `/dapur` |
-| **Admin** | `admin` | `admin123` | Dimas Suryo, S.E. | `/admin/menu` |
 
 ## Skrip Pengujian & Verifikasi
 
