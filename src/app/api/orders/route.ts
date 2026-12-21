@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorize } from "@/lib/api-auth";
 import { authorizeTable, normalizeTableNum } from "@/lib/table-auth";
@@ -131,159 +131,164 @@ export async function POST(req: Request) {
       return { menuItemId: candidateMenuId, qty, note: noteRaw || null };
     });
 
-    const newOrder = await prisma.$transaction(async (tx) => {
-      const table = await tx.table.findFirst({
-        where: { tableNum: normalizedTable },
-      });
-      if (!table) {
-        throw new OrderValidationError(
-          `Meja ${normalizedTable} tidak terdaftar. Pilih meja yang tersedia.`,
-          400
+    const newOrder = await prisma.$transaction(
+      async (tx) => {
+        const table = tableAuth.table;
+
+        const uniqueCandidateIds = Array.from(
+          new Set(parsedItems.map((i) => i.menuItemId))
         );
-      }
 
-      const uniqueCandidateIds = Array.from(
-        new Set(parsedItems.map((i) => i.menuItemId))
-      );
+        const foundMenus = await tx.menuItem.findMany({
+          where: { id: { in: uniqueCandidateIds } },
+        });
+        const menuMap = new Map(foundMenus.map((m) => [m.id, m]));
 
-      const foundMenus = await tx.menuItem.findMany({
-        where: { id: { in: uniqueCandidateIds } },
-      });
-      const menuMap = new Map(foundMenus.map((m) => [m.id, m]));
-
-      if (menuMap.size !== uniqueCandidateIds.length) {
-        throw new OrderValidationError(
-          "Ada menu yang tidak ditemukan atau sudah dihapus. Muat ulang katalog.",
-          400
-        );
-      }
-
-      // Agregasi qty per menu untuk validasi & potong stok atomik
-      const requestedQtyByMenuId = new Map<string, number>();
-      for (const item of parsedItems) {
-        requestedQtyByMenuId.set(
-          item.menuItemId,
-          (requestedQtyByMenuId.get(item.menuItemId) || 0) + item.qty
-        );
-      }
-
-      for (const [menuId, requiredQty] of requestedQtyByMenuId.entries()) {
-        const menu = menuMap.get(menuId)!;
-        if (!menu.isAvailable || menu.stock <= 0) {
-          throw new OrderValidationError(`Menu "${menu.name}" sedang habis.`, 409);
-        }
-        if (menu.stock < requiredQty) {
+        if (menuMap.size !== uniqueCandidateIds.length) {
           throw new OrderValidationError(
-            `Stok "${menu.name}" tidak mencukupi (tersisa ${menu.stock}).`,
-            409
+            "Ada menu yang tidak ditemukan atau sudah dihapus. Muat ulang katalog.",
+            400
           );
         }
 
-        const decremented = await tx.menuItem.updateMany({
-          where: {
-            id: menuId,
-            isAvailable: true,
-            stock: { gte: requiredQty },
-          },
-          data: {
-            stock: { decrement: requiredQty },
-          },
-        });
-
-        if (decremented.count === 0) {
-          throw new OrderValidationError(
-            `Stok "${menu.name}" tidak mencukupi atau baru saja habis.`,
-            409
+        // Agregasi qty per menu untuk validasi & potong stok atomik
+        const requestedQtyByMenuId = new Map<string, number>();
+        for (const item of parsedItems) {
+          requestedQtyByMenuId.set(
+            item.menuItemId,
+            (requestedQtyByMenuId.get(item.menuItemId) || 0) + item.qty
           );
         }
 
-        const updatedMenu = await tx.menuItem.findUnique({
-          where: { id: menuId },
-          select: { stock: true },
+        for (const [menuId, requiredQty] of requestedQtyByMenuId.entries()) {
+          const menu = menuMap.get(menuId)!;
+          if (!menu.isAvailable || menu.stock <= 0) {
+            throw new OrderValidationError(`Menu "${menu.name}" sedang habis.`, 409);
+          }
+          if (menu.stock < requiredQty) {
+            throw new OrderValidationError(
+              `Stok "${menu.name}" tidak mencukupi (tersisa ${menu.stock}).`,
+              409
+            );
+          }
+
+          let updatedMenu: { stock: number };
+          try {
+            updatedMenu = await tx.menuItem.update({
+              where: {
+                id: menuId,
+                isAvailable: true,
+                stock: { gte: requiredQty },
+              },
+              data: {
+                stock: { decrement: requiredQty },
+              },
+              select: { stock: true },
+            });
+          } catch (error) {
+            if (
+              error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2025"
+            ) {
+              throw new OrderValidationError(
+                `Stok "${menu.name}" tidak mencukupi atau baru saja habis.`,
+                409
+              );
+            }
+            throw error;
+          }
+
+          if (updatedMenu.stock <= 0) {
+            await tx.menuItem.update({
+              where: { id: menuId },
+              data: { stock: 0, isAvailable: false },
+            });
+          }
+        }
+
+        const orderItemsData = parsedItems.map((i) => {
+          const menu = menuMap.get(i.menuItemId)!;
+          return {
+            menuItemId: menu.id,
+            name: menu.name,
+            price: menu.price,
+            qty: i.qty,
+            note: i.note,
+          };
         });
-        if (updatedMenu && updatedMenu.stock <= 0) {
-          await tx.menuItem.update({
-            where: { id: menuId },
-            data: { stock: 0, isAvailable: false },
+
+        const newSubtotal = orderItemsData.reduce(
+          (sum, i) => sum + i.price * i.qty,
+          0
+        );
+        const station = menuMap.get(parsedItems[0].menuItemId)?.station || "wok";
+
+        // Jika meja masih punya tagihan aktif, gabungkan item baru ke pesanan yang sama
+        const existing = await tx.order.findFirst({
+          where: { tableNum: normalizedTable, paymentStatus: "unpaid" },
+          orderBy: { createdAt: "asc" },
+        });
+
+        if (existing) {
+          const mergedSubtotal = existing.subtotal + newSubtotal;
+          const mergedTax = Math.round(mergedSubtotal * 0.1);
+          const mergedTotal = mergedSubtotal + mergedTax;
+          const updated = await tx.order.update({
+            where: { id: existing.id },
+            data: {
+              subtotal: mergedSubtotal,
+              tax: mergedTax,
+              total: mergedTotal,
+              status: "pending",
+              items: { create: orderItemsData },
+            },
+            include: { items: true },
           });
+
+          await tx.table.update({
+            where: { code: table.code },
+            data: {
+              status: "occupied",
+              subLabel: `Rp ${Math.round(mergedTotal / 1000)}rb`,
+            },
+          });
+          return updated;
         }
-      }
 
-      const orderItemsData = parsedItems.map((i) => {
-        const menu = menuMap.get(i.menuItemId)!;
-        return {
-          menuItemId: menu.id,
-          name: menu.name,
-          price: menu.price,
-          qty: i.qty,
-          note: i.note,
-        };
-      });
+        const tax = Math.round(newSubtotal * 0.1);
+        const total = newSubtotal + tax;
+        const count = await tx.order.count({
+          where: { status: { not: "ready" } },
+        });
 
-      const newSubtotal = orderItemsData.reduce(
-        (sum, i) => sum + i.price * i.qty,
-        0
-      );
-      const station = menuMap.get(parsedItems[0].menuItemId)?.station || "wok";
-
-      // Jika meja masih punya tagihan aktif, gabungkan item baru ke pesanan yang sama
-      const existing = await tx.order.findFirst({
-        where: { tableNum: normalizedTable, paymentStatus: "unpaid" },
-        orderBy: { createdAt: "asc" },
-      });
-
-      if (existing) {
-        const mergedSubtotal = existing.subtotal + newSubtotal;
-        const mergedTax = Math.round(mergedSubtotal * 0.1);
-        const mergedTotal = mergedSubtotal + mergedTax;
-        const updated = await tx.order.update({
-          where: { id: existing.id },
+        const created = await tx.order.create({
           data: {
-            subtotal: mergedSubtotal,
-            tax: mergedTax,
-            total: mergedTotal,
+            id: generateOrderId(),
+            tableNum: normalizedTable,
+            queueIndex: count + 1,
+            station,
             status: "pending",
+            paymentStatus: "unpaid",
+            subtotal: newSubtotal,
+            tax,
+            total,
             items: { create: orderItemsData },
           },
           include: { items: true },
         });
 
-        await updateTableByNum(tx, normalizedTable, {
-          status: "occupied",
-          subLabel: `Rp ${Math.round(mergedTotal / 1000)}rb`,
+        await tx.table.update({
+          where: { code: table.code },
+          data: {
+            status: "occupied",
+            subLabel: `Rp ${Math.round(total / 1000)}rb`,
+          },
         });
-        return updated;
-      }
 
-      const tax = Math.round(newSubtotal * 0.1);
-      const total = newSubtotal + tax;
-      const count = await tx.order.count({
-        where: { status: { not: "ready" } },
-      });
-
-      const created = await tx.order.create({
-        data: {
-          id: generateOrderId(),
-          tableNum: normalizedTable,
-          queueIndex: count + 1,
-          station,
-          status: "pending",
-          paymentStatus: "unpaid",
-          subtotal: newSubtotal,
-          tax,
-          total,
-          items: { create: orderItemsData },
-        },
-        include: { items: true },
-      });
-
-      await updateTableByNum(tx, normalizedTable, {
-        status: "occupied",
-        subLabel: `Rp ${Math.round(total / 1000)}rb`,
-      });
-
-      return created;
-    });
+        return created;
+      },
+      { maxWait: 10_000, timeout: 20_000 }
+    );
 
     return NextResponse.json(newOrder, { status: 201 });
   } catch (error) {
@@ -341,7 +346,8 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(
+      async (tx) => {
       const existing = await tx.order.findUnique({
         where: { id: String(orderId) },
         include: { items: true },
@@ -484,7 +490,9 @@ export async function PATCH(req: Request) {
       }
 
       return result;
-    });
+      },
+      { maxWait: 10_000, timeout: 20_000 }
+    );
 
     return NextResponse.json(updated);
   } catch (error) {
